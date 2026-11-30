@@ -3,8 +3,10 @@
 Tools are plain Python functions from tools/. The Gemini SDK reads their type hints
 and docstrings, calls them when the model asks, and feeds the results back.
 """
+import functools
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Callable
 
 from google.genai import types
 
@@ -31,12 +33,33 @@ class Reply:
     speech: str
 
 
+ToolHook = Callable[[str, dict, object], None]
+
+
+def _watch(fn: Callable, on_tool: ToolHook) -> Callable:
+    """Wrap a tool so every call is reported. functools.wraps keeps the signature
+    and docstring the SDK needs to build the tool schema."""
+
+    @functools.wraps(fn)
+    def wrapper(*args, **kwargs):
+        try:
+            result = fn(*args, **kwargs)
+        except Exception as exc:
+            on_tool(fn.__name__, kwargs, f"error: {exc}")
+            raise
+        on_tool(fn.__name__, kwargs, result)
+        return result
+
+    return wrapper
+
+
 class Agent:
     """Keeps a short conversation history so follow-ups like "yes, send it" work."""
 
-    def __init__(self, max_turns: int = 6):
+    def __init__(self, max_turns: int = 6, on_tool: ToolHook | None = None):
         self.max_turns = max_turns
         self.history: list[types.Content] = []
+        self.tools = [_watch(t, on_tool) for t in TOOLS] if on_tool else list(TOOLS)
 
     def ask(self, text: str) -> Reply:
         now = datetime.now().strftime("%A %d %B %Y, %H:%M")
@@ -46,7 +69,7 @@ class Agent:
         resp = client().models.generate_content(
             model=config.AGENT_MODEL,
             contents=self.history,
-            config=types.GenerateContentConfig(system_instruction=SYSTEM_PROMPT, tools=TOOLS),
+            config=types.GenerateContentConfig(system_instruction=SYSTEM_PROMPT, tools=self.tools),
         )
         raw = (resp.text or "").strip() or "HEADLINE: No answer\nSorry, I have no answer for that."
         self.history.append(types.Content(role="model", parts=[types.Part(text=raw)]))

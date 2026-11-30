@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Charm Hub</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="logo" aria-hidden="true"></span>
+      <h1>Charm Hub</h1>
+    </div>
+    <div class="pills">
+      <span id="hub-pill" class="pill off" role="status">Hub offline</span>
+      <span id="charm-pill" class="pill off" role="status">Charm not connected</span>
+    </div>
+  </header>
+
+  <main class="grid">
+    <section class="panel device" aria-labelledby="device-h">
+      <h2 id="device-h">Device</h2>
+      <div class="lcd" aria-label="LCD screen">
+        <div id="lcd-1" class="lcd-line">Charm</div>
+        <div id="lcd-2" class="lcd-line"></div>
+      </div>
+      <p class="state">State: <strong id="state">Idle</strong></p>
+
+      <form id="ask-form" class="ask" autocomplete="off">
+        <label for="ask-input">Type to Charm</label>
+        <div class="ask-row">
+          <input id="ask-input" type="text" placeholder="Give me my daily brief" required>
+          <button type="submit" id="ask-btn">Send</button>
+        </div>
+        <label class="check">
+          <input id="speak" type="checkbox" checked>
+          Speak the answer on the Charm
+        </label>
+      </form>
+
+      <div class="quick" aria-label="Demo prompts">
+        <button type="button" data-say="Give me my daily brief.">Daily brief</button>
+        <button type="button" data-say="Save a note: call the printer on Monday.">Save a note</button>
+        <button type="button" data-say="Find my notes on the hackathon.">Find notes</button>
+      </div>
+    </section>
+
+    <section class="panel feed-panel" aria-labelledby="feed-h">
+      <h2 id="feed-h">Conversation</h2>
+      <ol id="feed" class="feed" aria-live="polite">
+        <li class="empty">Hold the Charm's button and talk, or type a prompt.</li>
+      </ol>
+    </section>
+
+    <section class="panel notes-panel" aria-labelledby="notes-h">
+      <div class="panel-head">
+        <h2 id="notes-h">Notes</h2>
+        <button type="button" id="notes-refresh" class="ghost">Refresh</button>
+      </div>
+      <ul id="notes" class="notes">
+        <li class="empty">No notes yet.</li>
+      </ul>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -7,20 +7,42 @@ Built at MelHack 2026 with [Mel](https://www.openmel.dev/), the agentic terminal
 ## How it works
 
 ```
- Charm (ESP32)                     Hub (Raspberry Pi 3)                 Cloud
- ┌───────────────┐   WebSocket    ┌──────────────────────────┐        ┌──────────────┐
- │ button, mic   │ ─ audio in ──▶ │ server.py                │ ─────▶ │ Gemini:      │
- │ speaker, LCD  │ ◀─ audio out ─ │  speech.py  (STT / TTS)  │ ◀───── │ speech + LLM │
- │ buzzer        │ ◀─ status ──── │  agent.py   (tool loop)  │        └──────────────┘
+ Charm (ESP32)                     Hub (Raspberry Pi 3)                  Cloud
+ ┌───────────────┐  ws /charm     ┌───────────────────────────┐        ┌──────────────┐
+ │ button, mic   │ ─ audio in ──▶ │ server.py                 │ ─────▶ │ Gemini:      │
+ │ speaker, LCD  │ ◀─ audio out ─ │  speech.py  (STT / TTS)   │ ◀───── │ speech + LLM │
+ │ buzzer        │ ◀─ status ──── │  agent.py   (tool loop)   │        └──────────────┘
  └───────────────┘                │  tools/     (integrations)│
-                                  └──────────────────────────┘
+                                  │  events.py  (event bus)   │
+ Dashboard (browser)  ws /ui      │  web/       (dashboard)   │
+ ┌───────────────┐ ◀─ events ──── │                           │
+ │ live feed,    │ ── typed ────▶ │                           │
+ │ notes, LCD    │    prompts     └───────────────────────────┘
+ └───────────────┘
 ```
 
 1. Hold the button: the Charm streams 16 kHz mic audio to the hub.
 2. Release: the hub transcribes it, the agent decides which tools to call, and the LLM writes a short answer.
 3. The hub turns the answer into speech and streams it back. The LCD shows a short headline.
+4. Every step is broadcast to the dashboard at `http://<pi-ip>:8765/`.
 
 API keys live only on the hub, never in the ESP32 firmware.
+
+## Backend and frontend
+
+**Backend** (`hub/`, Python): one process on port 8765.
+
+| Path | What |
+| --- | --- |
+| `ws /charm` | The ESP32. Protocol is documented at the top of `firmware/charm/charm.ino`. |
+| `ws /ui` | Dashboards. The hub sends `snapshot` on connect, then `charm`, `status`, `lcd`, `heard`, `tool`, `reply`, `error` events. A dashboard sends `{"type":"ask","text":"...","speak":true}`. |
+| `GET /` | The dashboard (`hub/web/`). |
+| `GET /api/notes` | Notes as JSON. |
+| `GET /api/health` | Hub state as JSON. |
+
+Turns are handled one at a time, and the Charm and dashboard share one conversation, so a follow-up typed on the dashboard continues what was said aloud.
+
+**Frontend** (`hub/web/`, plain HTML/CSS/JS, no build step): shows hub and Charm connection, a copy of the LCD, the live conversation with every tool call, and notes. The text box and demo buttons send prompts and can make the Charm speak the answer. It doubles as the backup if voice fails on stage.
 
 ## Hardware
 
@@ -71,7 +93,7 @@ cp .env.example .env      # then put your GEMINI_API_KEY in .env
 python server.py
 ```
 
-Get a free Gemini key at Google AI Studio. Note the Pi's IP address (`hostname -I`); the Charm needs it.
+Get a free Gemini key at Google AI Studio. Note the Pi's IP address (`hostname -I`); the Charm needs it. Open `http://<pi-ip>:8765/` on any laptop or phone on the same network for the dashboard.
 
 You can test the agent with no hardware, on the Pi or on a Mac:
 
@@ -114,7 +136,9 @@ Rules: start read-only, and make anything that sends or writes ask for spoken co
 
 ```
 firmware/charm/   ESP32 sketch (Arduino)
-hub/              Raspberry Pi hub: WebSocket server, speech, agent, tools
+hub/              Raspberry Pi hub: WebSocket server, speech, agent, event bus
+hub/tools/        Integrations the agent can call
+hub/web/          Dashboard frontend
 docs/             Hardware guide, original plan, wiring diagrams
 tools/pincheck.py Checks the ESP32 pin map for conflicts
 ```
