@@ -12,6 +12,9 @@ AGENT_MODEL = os.getenv("AGENT_MODEL", "gemini-3.8-flash")
 STT_MODEL = os.getenv("STT_MODEL", "gemini-3.8-flash")
 TTS_MODEL = os.getenv("TTS_MODEL", "gemini-2.5-flash-preview-tts")
 TTS_VOICE = os.getenv("TTS_VOICE", "Kore")
+# Text to speech: "gemini" (falls back to macOS if the TTS model is unavailable) or "macos".
+TTS_ENGINE = os.getenv("TTS_ENGINE", "gemini").lower()
+MACOS_VOICE = os.getenv("MACOS_VOICE", "")  # e.g. "Samantha"; empty = system default voice
 
 HUB_HOST = os.getenv("HUB_HOST", "0.0.0.0")
 HUB_PORT = int(os.getenv("HUB_PORT", "8765"))

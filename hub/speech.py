@@ -1,4 +1,12 @@
-"""Speech to text and text to speech through Gemini."""
+"""Speech to text through Gemini; text to speech through Gemini or the macOS voice."""
+import logging
+import shutil
+import subprocess
+import sys
+import tempfile
+import wave
+from pathlib import Path
+
 from google import genai
 from google.genai import types
 
@@ -6,6 +14,8 @@ import config
 from audio import pcm_to_wav
 
 TTS_RATE = 24000  # Gemini TTS returns 24 kHz, 16-bit mono PCM
+
+log = logging.getLogger("hub.speech")
 
 _client: genai.Client | None = None
 
@@ -32,8 +42,46 @@ def transcribe(pcm: bytes, rate: int) -> str:
     return (resp.text or "").strip()
 
 
+_gemini_tts_failed = False
+
+
 def synthesize(text: str) -> tuple[bytes, int]:
-    """Turn text into 16-bit mono PCM. Returns (pcm, sample_rate)."""
+    """Turn text into 16-bit mono PCM. Returns (pcm, sample_rate).
+
+    Uses Gemini TTS (TTS_ENGINE=gemini, the default). If that model is not available on the
+    key, or TTS_ENGINE=macos, falls back to the macOS `say` voice when the hub runs on a Mac.
+    """
+    global _gemini_tts_failed
+    engine = config.TTS_ENGINE
+    if engine == "macos" or (_gemini_tts_failed and _macos_tts_available()):
+        return _synthesize_macos(text)
+    try:
+        return _synthesize_gemini(text)
+    except Exception as exc:
+        if not _macos_tts_available():
+            raise
+        _gemini_tts_failed = True
+        log.warning("Gemini TTS failed (%s); using the macOS voice from now on", str(exc)[:120])
+        return _synthesize_macos(text)
+
+
+def _macos_tts_available() -> bool:
+    return sys.platform == "darwin" and shutil.which("say") is not None
+
+
+def _synthesize_macos(text: str) -> tuple[bytes, int]:
+    """macOS `say`, written straight to 16 kHz 16-bit mono WAV (the Charm's format)."""
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / "reply.wav"
+        cmd = ["say", "-o", str(out), "--file-format=WAVE", f"--data-format=LEI16@{config.CHARM_RATE}"]
+        if config.MACOS_VOICE:
+            cmd += ["-v", config.MACOS_VOICE]
+        subprocess.run(cmd + ["--", text], check=True, capture_output=True, timeout=60)
+        with wave.open(str(out), "rb") as w:
+            return w.readframes(w.getnframes()), w.getframerate()
+
+
+def _synthesize_gemini(text: str) -> tuple[bytes, int]:
     resp = client().models.generate_content(
         model=config.TTS_MODEL,
         contents=text,

@@ -92,6 +92,14 @@ Not covered by these runs: the hub used stubbed `transcribe`, `synthesize` and `
 
 Rig specifics: the ESP32 is a 30-pin DevKit, so GPIO0 (MCLK) is not broken out; the ES7148 works without MCLK. The amp is powered from VIN. The iPhone hotspot gives the Mac IPv6 only by default, so the Mac uses manual IPv4 172.20.10.12 / 255.255.255.240, router 172.20.10.1.
 
+## Live Gemini run on Yusuf's Mac (2026-11-30)
+
+- The real hub ran with a real Gemini key: a typed request was answered by the agent and spoken on the ESP32 speaker (heard). On a pre-recorded phrase, speech to text and a `daily_brief` agent turn returned correct results (about 3 s STT, 2 s agent).
+- Models used: `AGENT_MODEL=gemini-3.5-flash-lite` and `STT_MODEL=gemini-3.5-flash-lite`, set as environment overrides at launch. `gemini-3.8-flash` is listed for the key but was not exercised live.
+- The key lists **no Gemini TTS model**; `gemini-2.5-flash-preview-tts` returns not found. `hub/speech.py` now falls back to the macOS `say` voice (16 kHz WAV, about 1.3 s per reply) when Gemini TTS fails and the hub runs on a Mac. `TTS_ENGINE=macos` skips the Gemini attempt.
+- Do not use `gemini-omni-flash-preview` for speech: through the Interactions API it returned an MP4 video after about 30 s, and two such calls pushed the project into its monthly spend-cap rate limit (HTTP 429). The cheaper `flash-lite` model still worked afterwards.
+- Not yet observed: a turn spoken by a person into the dashboard microphone.
+
 ## Limitations and documentation caveats
 
 - Update: see "Hardware verification on Yusuf's Mac" above for the build, flash and playback that were observed later. Original note: no successful build of the integrated firmware was observed. `arduino-cli` was not on PATH when compilation was attempted. `docs/INTEGRATION.md` records a bundled Arduino IDE CLI path and missing third-party libraries; check that executable and its help before using it rather than assuming Arduino tooling is absent.
