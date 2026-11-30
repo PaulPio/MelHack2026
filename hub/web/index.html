@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Mel</title>
+  <title>Alfred</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Instrument+Serif&family=JetBrains+Mono:wght@400;500&display=swap">
@@ -44,7 +44,7 @@
       <header class="greet">
         <div>
           <h1 id="greeting">Good day!</h1>
-          <p id="greet-sub" class="sub">Tell Mel what you just studied.</p>
+          <p id="greet-sub" class="sub">Tell Alfred what you just studied.</p>
         </div>
         <div class="pills">
           <span id="hub-pill" class="pill off" role="status">Hub offline</span>
@@ -59,17 +59,17 @@
           <img class="core" src="assets/mic-inverted.png" alt="">
         </div>
         <span id="state" class="chip" role="status">Ready</span>
-        <h2 id="hero-h">Mel</h2>
-        <p id="hint" class="lede">Hold Mel's button and ask when to study next, or what's new in your Gmail.</p>
+        <h2 id="hero-h">Alfred</h2>
+        <p id="hint" class="lede">Hold Alfred's button and ask when to study next, or what's new in your Gmail.</p>
 
         <form id="ask-form" class="ask" autocomplete="off">
-          <label for="ask-input" class="sr">Type a request for Mel</label>
+          <label for="ask-input" class="sr">Type a request for Alfred</label>
           <input id="ask-input" type="text" placeholder="Type a request" required>
           <button type="submit" id="ask-btn" class="primary">Send</button>
         </form>
         <label class="check" for="speak">
           <input id="speak" type="checkbox" checked>
-          Speak the answer on Mel
+          Speak the answer on Alfred
         </label>
 
         <div class="quick" aria-label="Example requests">
@@ -84,7 +84,7 @@
         <div class="block-head">
           <div>
             <h2 id="study-h">Study again</h2>
-            <p class="sub">Mel spaces your reviews. Low confidence comes back sooner.</p>
+            <p class="sub">Alfred spaces your reviews. Low confidence comes back sooner.</p>
           </div>
           <span id="example-flag" class="flag" hidden>Example data. Say "I just studied calculus" to replace it.</span>
         </div>
@@ -121,7 +121,7 @@
             <div><i class="dot soon"></i><b id="n-soon">0</b><span>Next 2 days</span></div>
             <div><i class="dot later"></i><b id="n-later">0</b><span>Later</span></div>
           </div>
-          <p id="load-next" class="next">Log a study session and Mel will plan your next review.</p>
+          <p id="load-next" class="next">Log a study session and Alfred will plan your next review.</p>
         </article>
       </section>
 
@@ -130,26 +130,26 @@
           <div class="block-head">
             <div>
               <h2 id="req-h">Requests</h2>
-              <p id="req-meta" class="sub">Everything said to Mel, newest first.</p>
+              <p id="req-meta" class="sub">Everything said to Alfred, newest first.</p>
             </div>
             <div class="filters" role="group" aria-label="Filter requests">
               <button type="button" data-filter="all" aria-pressed="true">All <span id="n-all">0</span></button>
-              <button type="button" data-filter="charm" aria-pressed="false">Mel voice <span id="n-charm">0</span></button>
+              <button type="button" data-filter="charm" aria-pressed="false">Alfred voice <span id="n-charm">0</span></button>
               <button type="button" data-filter="dashboard" aria-pressed="false">Typed <span id="n-dashboard">0</span></button>
             </div>
           </div>
           <p id="empty" class="empty">
             <strong>Nothing asked yet.</strong>
-            Hold Mel's button and say something, like "when should I study next?". It will show up here.
+            Hold Alfred's button and say something, like "when should I study next?". It will show up here.
           </p>
           <ol id="requests" class="requests" data-filter="all" aria-live="polite"></ol>
         </section>
 
         <aside class="side">
           <section class="card" aria-labelledby="lcd-h">
-            <h3 id="lcd-h" class="label">On Mel's screen</h3>
-            <div class="lcd" aria-label="Mel LCD screen">
-              <div id="lcd-1" class="lcd-line">Mel</div>
+            <h3 id="lcd-h" class="label">On Alfred's screen</h3>
+            <div class="lcd" aria-label="Alfred LCD screen">
+              <div id="lcd-1" class="lcd-line">Alfred</div>
               <div id="lcd-2" class="lcd-line"></div>
             </div>
           </section>
@@ -169,7 +169,7 @@
               <button type="button" id="notes-refresh" class="ghost">Refresh</button>
             </div>
             <ul id="notes-list" class="notes">
-              <li class="empty-line">No notes yet. Say "save a note" to Mel.</li>
+              <li class="empty-line">No notes yet. Say "save a note" to Alfred.</li>
             </ul>
           </section>
         </aside>

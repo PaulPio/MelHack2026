@@ -1,9 +1,9 @@
-// Mel dashboard: live view of the hub over ws://<host>/ui.
+// Alfred dashboard: live view of the hub over ws://<host>/ui.
 // The hub sends loose events (heard, tool, reply, error). This file groups them into one card per request,
 // and keeps the study plan and Gmail panels fresh from /api/study and /api/emails.
 const $ = (id) => document.getElementById(id);
 const list = $("requests");
-const IDLE_HINT = "Hold Mel's button and ask when to study next, or what's new in your Gmail.";
+const IDLE_HINT = "Hold Alfred's button and ask when to study next, or what's new in your Gmail.";
 
 let ws;
 let busy = false;
@@ -46,7 +46,7 @@ function connect() {
   ws.onopen = () => setPill("hub-pill", true, "Hub online", "Hub offline");
   ws.onclose = () => {
     setPill("hub-pill", false, "Hub online", "Hub offline");
-    setPill("charm-pill", false, "Mel connected", "");
+    setPill("charm-pill", false, "Alfred connected", "");
     setTimeout(connect, 2000);
   };
   ws.onmessage = (e) => handle(JSON.parse(e.data));
@@ -70,7 +70,7 @@ function handle(msg) {
       msg.history.forEach(onEvent);
       break;
     case "charm":
-      setPill("charm-pill", msg.connected, "Mel connected", "");
+      setPill("charm-pill", msg.connected, "Alfred connected", "");
       break;
     case "status":
       setStatus(msg.text);
@@ -95,7 +95,7 @@ function handle(msg) {
 }
 
 function applyState(state) {
-  setPill("charm-pill", state.charm_connected, "Mel connected", "");
+  setPill("charm-pill", state.charm_connected, "Alfred connected", "");
   setStatus(state.status);
   setLcd(state.lcd);
   setBusy(state.status !== "Idle");
@@ -199,7 +199,7 @@ function render(t) {
   const meta = el("div", "turn-meta");
   const source = el("span", "source");
   source.innerHTML = ICONS[t.source];
-  source.append(t.source === "charm" ? "Spoken to Mel" : "Typed here");
+  source.append(t.source === "charm" ? "Spoken to Alfred" : "Typed here");
   meta.append(source, el("time", null, clock(t.ts)));
   const end = t.reply || t.error;
   if (end && t.text) meta.append(el("span", "took", `${Math.max(0, end.ts - t.ts).toFixed(1)} s`));
@@ -215,7 +215,7 @@ function render(t) {
 
   if (t.reply) {
     const a = el("div", "answer");
-    a.append(el("span", "label", "Mel said"), el("p", "headline", t.reply.headline), el("p", "speech", t.reply.speech));
+    a.append(el("span", "label", "Alfred said"), el("p", "headline", t.reply.headline), el("p", "speech", t.reply.speech));
     parts.push(a);
   } else if (t.error) {
     const a = el("div", "answer");
@@ -262,7 +262,7 @@ function refreshSummary() {
   $("n-charm").textContent = voice.length;
   $("n-dashboard").textContent = typed.length;
   $("req-meta").textContent = avg == null
-    ? "Everything said to Mel, newest first."
+    ? "Everything said to Alfred, newest first."
     : `${real.length} request${real.length === 1 ? "" : "s"} this session, ${avg.toFixed(1)} s average reply.`;
 
   const shown = filter === "all" ? turns.length : filter === "charm" ? voice.length : typed.length;
@@ -271,7 +271,7 @@ function refreshSummary() {
   if (!turns.length) {
     empty.replaceChildren(
       el("strong", null, "Nothing asked yet."),
-      'Hold Mel\'s button and say something, like "when should I study next?". It will show up here.'
+      'Hold Alfred\'s button and say something, like "when should I study next?". It will show up here.'
     );
   } else {
     empty.replaceChildren(el("strong", null, "No requests in this view."), "Try the All filter.");
@@ -394,12 +394,12 @@ function renderStudy(data) {
   if (first) {
     next.append(first.status === "due" ? "Review now: " : "Next review: ", el("b", null, first.topic), first.status === "due" ? "" : `, ${first.due_in}`);
   } else {
-    next.textContent = "Log a study session and Mel will plan your next review.";
+    next.textContent = "Log a study session and Alfred will plan your next review.";
   }
 
   // Greeting line.
   $("greet-sub").textContent = data.example || !topics.length
-    ? "Tell Mel what you just studied, and it will schedule your next review."
+    ? "Tell Alfred what you just studied, and it will schedule your next review."
     : topics[0].status === "due"
       ? `Time to review ${topics[0].topic}.`
       : `Next up: ${topics[0].topic}, ${topics[0].due_in}.`;
@@ -464,7 +464,7 @@ async function loadNotes() {
     $("notes-count").textContent = notes.length;
     box.replaceChildren();
     if (!notes.length) {
-      box.append(el("li", "empty-line", 'No notes yet. Say "save a note" to Mel.'));
+      box.append(el("li", "empty-line", 'No notes yet. Say "save a note" to Alfred.'));
       return;
     }
     for (const n of notes) {

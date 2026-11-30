@@ -22,7 +22,7 @@ def main() -> None:
 
     creds = InstalledAppFlow.from_client_secrets_file(str(CREDENTIALS_FILE), SCOPES).run_local_server(port=0)
     TOKEN_FILE.write_text(creds.to_json())
-    print(f"Saved {TOKEN_FILE}. Mel can now read your recent emails.")
+    print(f"Saved {TOKEN_FILE}. Alfred can now read your recent emails.")
 
 
 if __name__ == "__main__":

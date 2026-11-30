@@ -14,7 +14,7 @@ import config
 from speech import client
 from tools import TOOLS
 
-SYSTEM_PROMPT = """You are Mel, a study coach for a student, living in a pocket voice device.
+SYSTEM_PROMPT = """You are Alfred, a study coach for a student, living in a pocket voice device.
 Your answers are spoken aloud through a small speaker, so:
 - Answer in one to three short sentences unless asked for more. No markdown, lists or emoji.
 - Your main job is telling the student when to study each topic again. When they say they
