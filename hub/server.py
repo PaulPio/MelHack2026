@@ -4,6 +4,8 @@
   ws://<pi>:8765/ui      dashboards (live events, typed prompts)
   http://<pi>:8765/      the dashboard page (hub/web/)
   http://<pi>:8765/api/notes   notes as JSON
+  http://<pi>:8765/api/study   study topics, next review times and minutes per day
+  http://<pi>:8765/api/emails  recent Gmail inbox (read-only, once gmail_auth.py has run)
 
 Run: python server.py
 """
@@ -22,7 +24,9 @@ from agent import Agent
 from audio import chunks, resample
 from events import Bus
 from speech import synthesize, transcribe
+from tools.gmail import inbox
 from tools.notes import search_notes
+from tools.study import overview as study_overview
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("hub")
@@ -195,6 +199,10 @@ def process_request(connection, request):
     if path == "/api/notes":
         body = json.dumps(search_notes("", limit=50)).encode()
         return http_response(HTTPStatus.OK, body, "application/json")
+    if path == "/api/study":
+        return http_response(HTTPStatus.OK, json.dumps(study_overview()).encode(), "application/json")
+    if path == "/api/emails":
+        return http_response(HTTPStatus.OK, json.dumps(inbox(5)).encode(), "application/json")
     if path == "/api/health":
         return http_response(HTTPStatus.OK, json.dumps(bus.state).encode(), "application/json")
     name = "index.html" if path == "/" else path.lstrip("/")

@@ -1,4 +1,4 @@
-"""Talk to the agent by typing, with no hardware. Also the backup if the Charm fails on stage.
+"""Talk to the agent by typing, with no hardware. Also the backup if Mel fails on stage.
 
   python cli.py "Give me my daily brief"
   python cli.py --speak "What time is it?"   # also writes reply.wav
@@ -32,7 +32,7 @@ def main():
     if args.text:
         run(agent, " ".join(args.text), args.speak)
         return
-    print("Type to talk to Charm. Ctrl-D to quit.")
+    print("Type to talk to Mel. Ctrl-D to quit.")
     while True:
         try:
             text = input("> ").strip()

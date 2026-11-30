@@ -16,7 +16,7 @@ class Bus:
         self.clients: set = set()
         self.loop: asyncio.AbstractEventLoop | None = None
         self.history: deque = deque(maxlen=history)
-        self.state = {"charm_connected": False, "status": "Idle", "lcd": ["Charm", ""]}
+        self.state = {"charm_connected": False, "status": "Idle", "lcd": ["Mel", ""]}
 
     def attach(self, loop: asyncio.AbstractEventLoop) -> None:
         self.loop = loop

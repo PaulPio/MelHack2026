@@ -3,66 +3,179 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Charm Hub</title>
+  <title>Mel</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Instrument+Serif&family=JetBrains+Mono:wght@400;500&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="top">
-    <div class="brand">
-      <span class="logo" aria-hidden="true"></span>
-      <h1>Charm Hub</h1>
-    </div>
-    <div class="pills">
-      <span id="hub-pill" class="pill off" role="status">Hub offline</span>
-      <span id="charm-pill" class="pill off" role="status">Charm not connected</span>
-    </div>
-  </header>
-
-  <main class="grid">
-    <section class="panel device" aria-labelledby="device-h">
-      <h2 id="device-h">Device</h2>
-      <div class="lcd" aria-label="LCD screen">
-        <div id="lcd-1" class="lcd-line">Charm</div>
-        <div id="lcd-2" class="lcd-line"></div>
-      </div>
-      <p class="state">State: <strong id="state">Idle</strong></p>
-
-      <form id="ask-form" class="ask" autocomplete="off">
-        <label for="ask-input">Type to Charm</label>
-        <div class="ask-row">
-          <input id="ask-input" type="text" placeholder="Give me my daily brief" required>
-          <button type="submit" id="ask-btn">Send</button>
+  <div class="app" id="top">
+    <nav class="rail" aria-label="Sections">
+      <div class="rail-inner">
+        <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <a href="#top" class="active" aria-label="Home" title="Home">
+          <svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v9a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></svg>
+        </a>
+        <a href="#study" aria-label="Study plan" title="Study plan">
+          <svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>
+        </a>
+        <a href="#requests-sec" aria-label="Requests" title="Requests">
+          <svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>
+        </a>
+        <a href="#mail" aria-label="Gmail" title="Gmail">
+          <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg>
+        </a>
+        <a href="#notes" aria-label="Notes" title="Notes">
+          <svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7M9 7h3"/></svg>
+        </a>
+        <div class="theme" role="group" aria-label="Theme">
+          <button type="button" id="theme-light" aria-label="Light theme" aria-pressed="false">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19"/></svg>
+          </button>
+          <button type="button" id="theme-dark" aria-label="Dark theme" aria-pressed="false">
+            <svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg>
+          </button>
         </div>
-        <label class="check">
+      </div>
+    </nav>
+
+    <div class="stage">
+      <header class="greet">
+        <div>
+          <h1 id="greeting">Good day!</h1>
+          <p id="greet-sub" class="sub">Tell Mel what you just studied.</p>
+        </div>
+        <div class="pills">
+          <span id="hub-pill" class="pill off" role="status">Hub offline</span>
+          <span id="charm-pill" class="pill off" role="status" hidden></span>
+        </div>
+      </header>
+
+      <section class="hero" aria-labelledby="hero-h">
+        <div id="orb" class="orb" data-mode="idle" aria-hidden="true">
+          <span class="halo"></span>
+          <span class="arc"></span>
+          <img class="core" src="assets/mic-inverted.png" alt="">
+        </div>
+        <span id="state" class="chip" role="status">Ready</span>
+        <h2 id="hero-h">Mel</h2>
+        <p id="hint" class="lede">Hold Mel's button and ask when to study next, or what's new in your Gmail.</p>
+
+        <form id="ask-form" class="ask" autocomplete="off">
+          <label for="ask-input" class="sr">Type a request for Mel</label>
+          <input id="ask-input" type="text" placeholder="Type a request" required>
+          <button type="submit" id="ask-btn" class="primary">Send</button>
+        </form>
+        <label class="check" for="speak">
           <input id="speak" type="checkbox" checked>
-          Speak the answer on the Charm
+          Speak the answer on Mel
         </label>
-      </form>
 
-      <div class="quick" aria-label="Demo prompts">
-        <button type="button" data-say="Give me my daily brief.">Daily brief</button>
-        <button type="button" data-say="Save a note: call the printer on Monday.">Save a note</button>
-        <button type="button" data-say="Find my notes on the hackathon.">Find notes</button>
+        <div class="quick" aria-label="Example requests">
+          <button type="button" data-say="When should I study next?">When should I study next?</button>
+          <button type="button" data-say="What are my most recent Gmail updates?">Latest Gmail updates</button>
+          <button type="button" data-say="I just studied calculus for 30 minutes and feel pretty good about it.">I just studied calculus</button>
+          <button type="button" data-say="Give me my daily brief.">Daily brief</button>
+        </div>
+      </section>
+
+      <section id="study" class="block" aria-labelledby="study-h">
+        <div class="block-head">
+          <div>
+            <h2 id="study-h">Study again</h2>
+            <p class="sub">Mel spaces your reviews. Low confidence comes back sooner.</p>
+          </div>
+          <span id="example-flag" class="flag" hidden>Example data. Say "I just studied calculus" to replace it.</span>
+        </div>
+        <div id="study-cards" class="cards"></div>
+      </section>
+
+      <section class="duo" aria-label="Study overview">
+        <article class="card perf" aria-labelledby="perf-h">
+          <header class="card-head">
+            <span class="tile blue" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 12V3a9 9 0 1 1-9 9z"/></svg></span>
+            <div>
+              <h3 id="perf-h">Study time</h3>
+              <p class="sub">Minutes studied, last 7 days</p>
+            </div>
+            <span id="week-chip" class="delta">0 min</span>
+          </header>
+          <div class="perf-body">
+            <div class="mini-stats">
+              <div class="mini"><span class="cap">Sessions</span><span id="stat-sessions" class="num">0</span></div>
+              <div class="mini"><span class="cap">Avg confidence</span><span id="stat-conf" class="num">–</span></div>
+            </div>
+            <div id="week-chart" class="bars" role="img" aria-label="Minutes studied per day"></div>
+          </div>
+        </article>
+
+        <article class="card load" aria-labelledby="load-h">
+          <header class="load-head">
+            <span id="load-pct" class="big">–</span>
+            <h3 id="load-h">Up to date</h3>
+          </header>
+          <div id="load-bar" class="seg" aria-hidden="true"></div>
+          <div class="trio">
+            <div><i class="dot due"></i><b id="n-due">0</b><span>Due now</span></div>
+            <div><i class="dot soon"></i><b id="n-soon">0</b><span>Next 2 days</span></div>
+            <div><i class="dot later"></i><b id="n-later">0</b><span>Later</span></div>
+          </div>
+          <p id="load-next" class="next">Log a study session and Mel will plan your next review.</p>
+        </article>
+      </section>
+
+      <div class="split">
+        <section id="requests-sec" class="block" aria-labelledby="req-h">
+          <div class="block-head">
+            <div>
+              <h2 id="req-h">Requests</h2>
+              <p id="req-meta" class="sub">Everything said to Mel, newest first.</p>
+            </div>
+            <div class="filters" role="group" aria-label="Filter requests">
+              <button type="button" data-filter="all" aria-pressed="true">All <span id="n-all">0</span></button>
+              <button type="button" data-filter="charm" aria-pressed="false">Mel voice <span id="n-charm">0</span></button>
+              <button type="button" data-filter="dashboard" aria-pressed="false">Typed <span id="n-dashboard">0</span></button>
+            </div>
+          </div>
+          <p id="empty" class="empty">
+            <strong>Nothing asked yet.</strong>
+            Hold Mel's button and say something, like "when should I study next?". It will show up here.
+          </p>
+          <ol id="requests" class="requests" data-filter="all" aria-live="polite"></ol>
+        </section>
+
+        <aside class="side">
+          <section class="card" aria-labelledby="lcd-h">
+            <h3 id="lcd-h" class="label">On Mel's screen</h3>
+            <div class="lcd" aria-label="Mel LCD screen">
+              <div id="lcd-1" class="lcd-line">Mel</div>
+              <div id="lcd-2" class="lcd-line"></div>
+            </div>
+          </section>
+
+          <section id="mail" class="card" aria-labelledby="mail-h">
+            <div class="card-row">
+              <h3 id="mail-h" class="label">Gmail <span id="mail-count" class="count">0</span></h3>
+              <button type="button" id="mail-refresh" class="ghost">Refresh</button>
+            </div>
+            <p id="mail-note" class="note" hidden></p>
+            <ul id="mail-list" class="mail"></ul>
+          </section>
+
+          <section id="notes" class="card" aria-labelledby="notes-h">
+            <div class="card-row">
+              <h3 id="notes-h" class="label">Saved notes <span id="notes-count" class="count">0</span></h3>
+              <button type="button" id="notes-refresh" class="ghost">Refresh</button>
+            </div>
+            <ul id="notes-list" class="notes">
+              <li class="empty-line">No notes yet. Say "save a note" to Mel.</li>
+            </ul>
+          </section>
+        </aside>
       </div>
-    </section>
-
-    <section class="panel feed-panel" aria-labelledby="feed-h">
-      <h2 id="feed-h">Conversation</h2>
-      <ol id="feed" class="feed" aria-live="polite">
-        <li class="empty">Hold the Charm's button and talk, or type a prompt.</li>
-      </ol>
-    </section>
-
-    <section class="panel notes-panel" aria-labelledby="notes-h">
-      <div class="panel-head">
-        <h2 id="notes-h">Notes</h2>
-        <button type="button" id="notes-refresh" class="ghost">Refresh</button>
-      </div>
-      <ul id="notes" class="notes">
-        <li class="empty">No notes yet.</li>
-      </ul>
-    </section>
-  </main>
+    </div>
+  </div>
 
   <script src="app.js"></script>
 </body>
