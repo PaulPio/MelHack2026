@@ -4,6 +4,8 @@ A push-to-talk voice device. Hold the button, say what you want, let go. A Raspb
 
 Built at MelHack 2026 with [Mel](https://www.openmel.dev/), the agentic terminal, as our build environment.
 
+> **Current setup (2026-11-30): no Raspberry Pi.** The hub runs on a Mac, the Mac's built-in mic is used through the dashboard, a classic ESP32 plays replies through the Freenove ES7148 amp and speaker, and an Arduino UNO Q drives the LCD. Everything joins a phone hotspot. **Software team: start with [docs/INTEGRATION.md](docs/INTEGRATION.md).** The sections below describe the original Pi-based design; the hub code is the same.
+
 ## How it works
 
 ```

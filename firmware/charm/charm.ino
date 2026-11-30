@@ -164,9 +164,20 @@ void setup() {
   show("Wi-Fi...", WIFI_SSID);
   WiFi.mode(WIFI_STA);
   WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+  uint32_t wifiStart = millis();
   while (WiFi.status() != WL_CONNECTED) {
     delay(250);
     Serial.print(".");
+    if (millis() - wifiStart > 15000) {  // retry, and say why it is not connecting
+      wl_status_t st = WiFi.status();
+      Serial.printf("\nWi-Fi status %d (%s), retrying\n", st,
+                    st == WL_NO_SSID_AVAIL ? "network not found" :
+                    st == WL_CONNECT_FAILED ? "wrong password?" : "still trying");
+      show("Wi-Fi retry", st == WL_CONNECT_FAILED ? "Check password" : WIFI_SSID);
+      WiFi.disconnect();
+      WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+      wifiStart = millis();
+    }
   }
   Serial.printf("\nWi-Fi OK, IP %s\n", WiFi.localIP().toString().c_str());
   show("Hub...", HUB_HOST);
