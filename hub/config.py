@@ -8,8 +8,8 @@ HUB_DIR = Path(__file__).resolve().parent
 load_dotenv(HUB_DIR / ".env")
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
-AGENT_MODEL = os.getenv("AGENT_MODEL", "gemini-2.5-flash")
-STT_MODEL = os.getenv("STT_MODEL", "gemini-2.5-flash")
+AGENT_MODEL = os.getenv("AGENT_MODEL", "gemini-3.8-flash")
+STT_MODEL = os.getenv("STT_MODEL", "gemini-3.8-flash")
 TTS_MODEL = os.getenv("TTS_MODEL", "gemini-2.5-flash-preview-tts")
 TTS_VOICE = os.getenv("TTS_VOICE", "Kore")
 
@@ -21,6 +21,11 @@ DATA_DIR.mkdir(exist_ok=True)
 
 # Audio format shared with the Charm firmware.
 CHARM_RATE = 16000  # Hz, 16-bit signed, mono
+
+# Wake word ("Hey Mel") and end-of-speech detection, see wake.py.
+WAKE_PHRASE = os.getenv("WAKE_PHRASE", "hey mel")
+WAKE_THRESHOLD = float(os.getenv("WAKE_THRESHOLD", "300"))  # RMS; below this is silence
+END_SILENCE_S = float(os.getenv("END_SILENCE_S", "1.0"))  # silence that closes a question
 
 
 def require_key() -> None:

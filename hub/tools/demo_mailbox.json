@@ -1,0 +1,34 @@
+[
+  {
+    "id": "m1",
+    "from": "Dana Ruiz <dana@studio.example>",
+    "subject": "Demo slot confirmed for 15:00",
+    "date": "2026-11-30T09:12:00",
+    "unread": true,
+    "body": "Hi! We have the demo slot confirmed for 15:00 today. Please arrive ten minutes early so we can check the projector. If you need a different time, tell me before noon.\n\nThanks,\nDana"
+  },
+  {
+    "id": "m2",
+    "from": "Hackathon Organisers <team@melhack.example>",
+    "subject": "Submission closes at 17:00 sharp",
+    "date": "2026-11-30T08:40:00",
+    "unread": true,
+    "body": "Reminder: submissions close at 17:00. Push your repository and upload the one-page description before then. Late entries are not judged."
+  },
+  {
+    "id": "m3",
+    "from": "Sam Okafor <sam@team.example>",
+    "subject": "Microphone arrived",
+    "date": "2026-11-29T18:05:00",
+    "unread": false,
+    "body": "The I2S microphone came in today. I soldered it to the breakout and it reads clean at 16 kHz. Bring the spare jumpers tomorrow."
+  },
+  {
+    "id": "m4",
+    "from": "Priya Nair <priya@team.example>",
+    "subject": "Dashboard colours",
+    "date": "2026-11-29T14:22:00",
+    "unread": true,
+    "body": "I moved the dashboard to a darker palette so the LCD simulation reads better from across a room. Send me a screenshot when the hub is running."
+  }
+]

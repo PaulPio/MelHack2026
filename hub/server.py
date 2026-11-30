@@ -23,13 +23,13 @@ from audio import chunks, resample
 from events import Bus
 from speech import synthesize, transcribe
 from tools.notes import search_notes
+from wake import WakeDetector
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 log = logging.getLogger("hub")
 
 WEB_DIR = config.HUB_DIR / "web"
 CHUNK_BYTES = 2048  # 64 ms of 16 kHz 16-bit audio per message
-MIN_AUDIO_BYTES = config.CHARM_RATE * 2 // 4  # ignore taps shorter than 0.25 s
 
 bus = Bus()
 charms: set = set()
@@ -104,47 +104,43 @@ async def run_turn(text: str, source: str, speak: bool) -> None:
         bus.emit("status", text="Idle")
 
 
-async def charm_audio_turn(pcm: bytes, rate: int) -> None:
-    if len(pcm) < MIN_AUDIO_BYTES:
-        await fail("Too short")
-        return
-    await status("Hearing you...")
-    text = await asyncio.to_thread(transcribe, pcm, rate)
-    log.info("heard: %r", text)
-    if not text:
-        await fail("Didn't catch that")
-        return
-    await run_turn(text, source="charm", speak=True)
-
-
 # ---------- WebSocket handlers ----------
+
+async def charm_turn(detector: WakeDetector, text: str) -> None:
+    """One voice turn: the hub ignores the mic until the reply has been spoken."""
+    detector.busy()
+    try:
+        await run_turn(text, source="charm", speak=True)
+    finally:
+        detector.reset()
+
 
 async def charm_handler(ws) -> None:
     log.info("Charm connected: %s", ws.remote_address)
     charms.add(ws)
     bus.emit("charm", connected=True)
-    pcm = bytearray()
-    rate = config.CHARM_RATE
-    recording = False
+    detector = WakeDetector(
+        transcribe=transcribe,
+        threshold=config.WAKE_THRESHOLD,
+        end_silence_s=config.END_SILENCE_S,
+        rate=config.CHARM_RATE,
+    )
     try:
         async for message in ws:
-            if isinstance(message, bytes):
-                if recording:
-                    pcm.extend(message)
-                continue
-            msg = json.loads(message)
-            if msg.get("type") == "start":
-                pcm.clear()
-                rate = int(msg.get("rate", config.CHARM_RATE))
-                recording = True
-                bus.emit("status", text="Listening...")
-            elif msg.get("type") == "end" and recording:
-                recording = False
-                try:
-                    await charm_audio_turn(bytes(pcm), rate)
-                except Exception as exc:  # keep the Charm alive on any failure
-                    log.exception("turn failed")
-                    await fail(str(exc))
+            if not isinstance(message, bytes):
+                continue  # voice only: the Charm streams audio, it sends no control messages
+            events = await asyncio.to_thread(detector.feed, message)
+            for event in events:
+                if event["type"] == "wake":
+                    bus.emit("wake", phrase=config.WAKE_PHRASE)
+                    await status("Listening...")
+                elif event["type"] == "command":
+                    try:
+                        await charm_turn(detector, event["text"])
+                    except Exception as exc:  # keep the Charm alive on any failure
+                        log.exception("turn failed")
+                        detector.reset()
+                        await fail(str(exc))
     finally:
         charms.discard(ws)
         bus.emit("charm", connected=bool(charms))

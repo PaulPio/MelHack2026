@@ -21,12 +21,15 @@ Built at MelHack 2026 with [Mel](https://www.openmel.dev/), the agentic terminal
  └───────────────┘
 ```
 
-1. Hold the button: the Charm streams 16 kHz mic audio to the hub.
-2. Release: the hub transcribes it, the agent decides which tools to call, and the LLM writes a short answer.
+1. Say "Hey Mel": the Charm streams 16 kHz mic audio to the hub, which wakes on the phrase.
+2. Pause: the hub notices the silence, transcribes the question, and the agent calls tools.
 3. The hub turns the answer into speech and streams it back. The LCD shows a short headline.
 4. Every step is broadcast to the dashboard at `http://<pi-ip>:8765/`.
 
 API keys live only on the hub, never in the ESP32 firmware.
+
+The device is voice-only: there is no button. Wake word, email tools and the confirmation rule are
+in [docs/AI.md](docs/AI.md).
 
 ## Backend and frontend
 
