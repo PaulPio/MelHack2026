@@ -100,6 +100,12 @@ Rig specifics: the ESP32 is a 30-pin DevKit, so GPIO0 (MCLK) is not broken out; 
 - Do not use `gemini-omni-flash-preview` for speech: through the Interactions API it returned an MP4 video after about 30 s, and two such calls pushed the project into its monthly spend-cap rate limit (HTTP 429). The cheaper `flash-lite` model still worked afterwards.
 - Not yet observed: a turn spoken by a person into the dashboard microphone.
 
+## "Alfred" wake word and the UNO Q status LCD (2026-11-30)
+
+- **Wake word (dashboard):** the "Start listening for "Alfred"" button uses the browser's SpeechRecognition (Chrome or Safari, on `localhost`). Saying "Alfred, …" sends only the words after the name as `{"type":"ask","voice":true}`. A bare "Alfred" waits up to 8 s for the next sentence. Speech without the name is ignored, so no Gemini call is made per utterance. Listening pauses during a turn and while the reply plays. New `/ui` messages: `wake` (hub shows "Listening...") and `wake_cancel` (back to Ready). Verified in a browser with injected transcripts against the real hub; a live spoken test in Chrome is pending. Separate from Paul's hub-side "Hey Mel" detector, which still serves `/charm` continuous audio.
+- **UNO Q LCD:** `firmware/unoq_lcd` provides an `lcd(line1, line2)` RPC through Arduino_RouterBridge 0.4.4. `hub/lcd_bridge.py` runs next to the hub. It mirrors `/ui` `lcd`/`error` events to that RPC through `adb forward tcp:7500 localfilesystem:/var/run/arduino-router.sock`, over the UNO Q's USB-C cable, with no Wi-Fi on the UNO Q. Requires `msgpack` (added to requirements) and the adb bundled with the `arduino:zephyr` core. The RPC calls were accepted on the hardware; the bridge reconnects after hub restarts.
+- Run order on the hub machine: `python server.py`, then `python lcd_bridge.py`, then open `http://localhost:8765/` in Chrome.
+
 ## Limitations and documentation caveats
 
 - Update: see "Hardware verification on Yusuf's Mac" above for the build, flash and playback that were observed later. Original note: no successful build of the integrated firmware was observed. `arduino-cli` was not on PATH when compilation was attempted. `docs/INTEGRATION.md` records a bundled Arduino IDE CLI path and missing third-party libraries; check that executable and its help before using it rather than assuming Arduino tooling is absent.

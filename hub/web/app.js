@@ -73,7 +73,7 @@ function handle(msg) {
       (msg.history || []).forEach(onEvent);
       setBusy(msg.state.status !== 'Idle'); refreshSummary(); break;
     case 'charm': setPill('charm-pill', msg.connected, 'Alfred connected', 'Alfred disconnected'); break;
-    case 'status': setStatus(msg.text); setBusy(msg.text !== 'Idle'); break;
+    case 'status': setStatus(msg.text); setBusy(msg.text !== 'Idle'); if (msg.text === 'Idle') wakeResumeSoon(); break;
     case 'lcd': setLcd(msg.lines); break;
     case 'audio':
       if ($('speak').checked) { player.src = `/api/audio/${encodeURIComponent(msg.id)}.wav`; player.play().catch(() => {}); }
@@ -126,9 +126,11 @@ for (const b of document.querySelectorAll('.filters button')) b.addEventListener
   document.querySelectorAll('.filters button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
   refreshSummary();
 });
-function ask(text) {
-  if (!text || busy || !ws || ws.readyState !== WebSocket.OPEN) return false;
-  ws.send(JSON.stringify({ type: 'ask', text, speak: $('speak').checked }));
+function ask(text, voice = false) {
+  // A wake-word command arrives while the hub shows "Listening...", which marks the page busy.
+  const listening = voice && $('state').textContent.startsWith('Listening');
+  if (!text || (busy && !listening) || !ws || ws.readyState !== WebSocket.OPEN) return false;
+  ws.send(JSON.stringify({ type: 'ask', text, speak: $('speak').checked, voice }));
   setBusy(true); return true;
 }
 $('ask-form').addEventListener('submit', e => {
@@ -210,6 +212,113 @@ else {
   talk.addEventListener('keyup', e => { if (['Enter',' '].includes(e.key)) { e.preventDefault(); stopTalk(); } });
   window.addEventListener('blur', stopTalk);
 }
+// ---------- Wake word: "Alfred, …" ----------
+// The browser's speech recognition listens continuously (free; no Gemini call per utterance).
+// Only the command after "Alfred" goes to the agent. Listening pauses while Alfred thinks and
+// speaks, so it does not wake itself by saying its own name.
+const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+const WAKE_RE = /\b(?:hey|hi|ok|okay)?[\s,]*(?:alfred|alfredo|al fred|elfred|alfrid)\b[\s,.!?:;-]*/i;
+const COMMAND_WAIT_MS = 8000;
+let wakeOn = false, wakePaused = false, awaitingCommand = false, wakeTimer = null, rec = null;
+
+function wakeHint(text) { $('wake-hint').textContent = text; }
+
+function wakeButton() {
+  const b = $('wake');
+  b.setAttribute('aria-pressed', String(wakeOn));
+  b.textContent = wakeOn ? 'Stop listening for "Alfred"' : 'Start listening for "Alfred"';
+  b.classList.toggle('live', wakeOn);
+}
+
+function wakeStart() {
+  if (!wakeOn || wakePaused || busy || recording || !rec) return;
+  try { rec.start(); } catch { /* already running */ }
+}
+
+function wakePause() {
+  wakePaused = true;
+  if (rec) { try { rec.abort(); } catch {} }
+}
+
+function wakeResumeSoon() {
+  if (!wakeOn || !wakePaused) return;
+  const resume = () => setTimeout(() => { wakePaused = false; wakeStart(); }, 700);
+  // If the reply is playing in this browser, wait for it to finish so Alfred does not hear itself.
+  setTimeout(() => {
+    if (!player.paused && !player.ended) player.addEventListener('ended', resume, { once: true });
+    else resume();
+  }, 1200);
+}
+
+function cancelCommandWait() {
+  awaitingCommand = false;
+  clearTimeout(wakeTimer);
+  if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'wake_cancel' }));
+  wakeHint('Didn\'t hear a question. Say "Alfred, …" again.');
+}
+
+function sendCommand(text) {
+  awaitingCommand = false;
+  clearTimeout(wakeTimer);
+  wakePause();
+  if (!ask(text, true)) { wakePaused = false; wakeStart(); return; }
+  wakeHint(`Heard: "${text}"`);
+}
+
+function onSpeech(text, isFinal) {
+  const match = WAKE_RE.exec(text);
+  if (!awaitingCommand && match && ws && ws.readyState === WebSocket.OPEN) {
+    // Show "Listening..." on the dashboard and LCD as soon as the name is heard.
+    awaitingCommand = true;
+    ws.send(JSON.stringify({ type: 'wake' }));
+    clearTimeout(wakeTimer);
+    wakeTimer = setTimeout(cancelCommandWait, COMMAND_WAIT_MS);
+    wakeHint('Listening… ask your question.');
+  }
+  if (!isFinal || !awaitingCommand) return;
+  const command = (match ? text.slice(match.index + match[0].length) : text).trim();
+  if (command) sendCommand(command);
+  // A bare "Alfred": wait for the next sentence, which arrives as its own final result.
+}
+
+function setupWake() {
+  const b = $('wake');
+  if (!Recognition) {
+    b.disabled = true;
+    wakeHint('Voice wake needs Chrome or Safari. Hold to talk still works.');
+    return;
+  }
+  rec = new Recognition();
+  rec.continuous = true;
+  rec.interimResults = true;
+  rec.lang = 'en-US';
+  rec.onresult = e => {
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      onSpeech(e.results[i][0].transcript, e.results[i].isFinal);
+    }
+  };
+  rec.onend = () => { if (wakeOn && !wakePaused && !busy && !recording) setTimeout(wakeStart, 250); };
+  rec.onerror = e => {
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+      wakeOn = false; wakeButton();
+      wakeHint('Microphone or speech recognition was blocked. Allow it in the browser and try again.');
+    } else if (e.error === 'network') {
+      wakeHint('Speech recognition needs internet. Retrying…');
+    }
+  };
+  b.addEventListener('click', () => {
+    wakeOn = !wakeOn;
+    wakePaused = false;
+    awaitingCommand = false;
+    wakeButton();
+    if (wakeOn) { wakeHint('Listening for "Alfred"…'); wakeStart(); }
+    else { wakePause(); wakePaused = false; wakeHint('Say "Alfred, …" and your question. Uses the browser\'s speech recognition.'); }
+  });
+  // Hold to talk takes the mic; wake listening resumes when the turn ends.
+  $('talk').addEventListener('pointerdown', () => { if (wakeOn) wakePause(); });
+}
+setupWake();
+
 const h = new Date().getHours();
 $('greeting').textContent = h < 12 ? 'Good morning!' : h < 18 ? 'Good afternoon!' : 'Good evening!';
 refreshSummary(); connect(); loadNotes();

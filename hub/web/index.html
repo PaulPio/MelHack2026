@@ -38,6 +38,8 @@
           <button type="submit" id="ask-btn" class="primary" disabled>Send</button>
         </form>
         <label class="check" for="speak"><input id="speak" type="checkbox" checked>Speak answers here and on Alfred</label>
+        <button type="button" id="wake" class="primary" aria-pressed="false" aria-describedby="wake-hint">Start listening for "Alfred"</button>
+        <p id="wake-hint" class="sub" aria-live="polite">Say "Alfred, …" and your question. Uses the browser's speech recognition.</p>
         <button type="button" id="talk" class="primary" aria-describedby="talk-hint" disabled>Hold to talk</button>
         <p id="talk-hint" class="sub">Uses this computer's microphone. Hold with pointer, Enter, or Space.</p>
         <div class="quick" aria-label="Example requests">

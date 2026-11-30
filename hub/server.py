@@ -273,7 +273,16 @@ async def ui_handler(ws) -> None:
             kind = msg.get("type")
             try:
                 if kind == "ask" and str(msg.get("text", "")).strip():
-                    await run_turn(str(msg["text"]).strip(), source="typed", speak=bool(msg.get("speak")))
+                    # voice=true: the dashboard's "Alfred" wake word heard this command.
+                    source = "mic" if msg.get("voice") else "typed"
+                    await run_turn(str(msg["text"]).strip(), source=source, speak=bool(msg.get("speak")))
+                elif kind == "wake" and not turn_lock.locked():
+                    bus.emit("wake", phrase="alfred")
+                    await status("Listening...")
+                elif kind == "wake_cancel" and not turn_lock.locked():
+                    bus.emit("status", text="Idle")
+                    bus.emit("lcd", lines=["Ready", 'Say "Alfred"'])
+                    await to_charms(type="status", text="Ready")
                 elif kind == "start":
                     pcm.clear()
                     rate = clean_rate(msg.get("rate", config.CHARM_RATE))
