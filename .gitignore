@@ -1,0 +1,17 @@
+# Secrets
+.env
+firmware/charm/config.h
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Hub runtime data
+hub/data/
+*.wav
+
+# OS / editors
+.DS_Store
+.vscode/
+.idea/

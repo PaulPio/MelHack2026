@@ -1,0 +1,124 @@
+# Pocket AI Charm
+
+A push-to-talk voice device. Hold the button, say what you want, let go. A Raspberry Pi hub turns your voice into text, runs an agent that calls tools (notes, daily brief, and whatever the team adds), and speaks the answer back through the Charm's speaker. The LCD shows what is happening.
+
+Built at MelHack 2026 with [Mel](https://www.openmel.dev/), the agentic terminal, as our build environment.
+
+## How it works
+
+```
+ Charm (ESP32)                     Hub (Raspberry Pi 3)                 Cloud
+ ┌───────────────┐   WebSocket    ┌──────────────────────────┐        ┌──────────────┐
+ │ button, mic   │ ─ audio in ──▶ │ server.py                │ ─────▶ │ Gemini:      │
+ │ speaker, LCD  │ ◀─ audio out ─ │  speech.py  (STT / TTS)  │ ◀───── │ speech + LLM │
+ │ buzzer        │ ◀─ status ──── │  agent.py   (tool loop)  │        └──────────────┘
+ └───────────────┘                │  tools/     (integrations)│
+                                  └──────────────────────────┘
+```
+
+1. Hold the button: the Charm streams 16 kHz mic audio to the hub.
+2. Release: the hub transcribes it, the agent decides which tools to call, and the LLM writes a short answer.
+3. The hub turns the answer into speech and streams it back. The LCD shows a short headline.
+
+API keys live only on the hub, never in the ESP32 firmware.
+
+## Hardware
+
+| Part | Role |
+| --- | --- |
+| Raspberry Pi 3 | Hub: runs `hub/` |
+| ESP32 DevKit (classic) | The Charm: runs `firmware/charm/` |
+| INMP441 I2S MEMS mic | Voice in |
+| I2S amplifier (kit audio module or MAX98357A) + speaker | Voice out |
+| LCD1602 with I2C backpack | Status text |
+| Push button, active buzzer, breadboard, jumpers | Input and error beeps |
+| Phone hotspot or travel router | Our own network for the Charm and the Pi |
+
+No 3D-printed shell: the Charm lives on a breadboard.
+
+### Charm pin map (classic ESP32 DevKit)
+
+| Signal | GPIO | Connects to |
+| --- | --- | --- |
+| Button | 27 | Other leg to GND (internal pull-up) |
+| I2S bit clock | 14 | Mic SCK and amp BCLK |
+| I2S word select | 13 | Mic WS and amp LRC |
+| Mic data | 33 | INMP441 SD |
+| Speaker data | 32 | Amp DIN |
+| I2C SDA | 21 | LCD SDA |
+| I2C SCL | 22 | LCD SCL |
+| Buzzer | 19 | Active buzzer + |
+
+- Mic: power from **3V3**, tie L/R to GND.
+- LCD: power from **5V**. Address is usually `0x27` or `0x3F`. If text is blank, turn the contrast knob.
+- If your ESP32 is an S3 or C3, the pins change: update `firmware/charm/config.h` and run `python3 -I tools/pincheck.py`.
+
+**Step-by-step build and test guide: [docs/HARDWARE.md](docs/HARDWARE.md).** Full wiring diagram: [docs/diagrams/charm-wiring.png](docs/diagrams/charm-wiring.png). Original plan: [docs/PLAN.md](docs/PLAN.md).
+
+## Setup
+
+### 1. Hub (Raspberry Pi 3)
+
+Flash Raspberry Pi OS Lite (64-bit) with Raspberry Pi Imager. In its settings turn on SSH and set the Wi-Fi to your hotspot. Then on the Pi:
+
+```bash
+git clone https://github.com/PaulPio/MelHack2026.git
+cd MelHack2026/hub
+python3 -m venv .venv
+. .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env      # then put your GEMINI_API_KEY in .env
+python server.py
+```
+
+Get a free Gemini key at Google AI Studio. Note the Pi's IP address (`hostname -I`); the Charm needs it.
+
+You can test the agent with no hardware, on the Pi or on a Mac:
+
+```bash
+python cli.py "Save a note: call the printer on Monday"
+python cli.py "Give me my daily brief"
+python cli.py --speak "What time is it?"   # also writes reply.wav
+```
+
+### 2. Charm (ESP32)
+
+In the Arduino IDE (or arduino-cli):
+
+1. Install the **esp32** board package by Espressif (version 3.x).
+2. Install libraries: **WebSockets** by Markus Sattler, **LiquidCrystal I2C** by Frank de Brabander.
+3. Copy `firmware/charm/config.example.h` to `firmware/charm/config.h` and fill in Wi-Fi and the Pi's IP.
+4. Board: *ESP32 Dev Module*. Upload `firmware/charm/charm.ino`.
+5. Open the serial monitor at 115200 baud. The LCD should say `Ready`.
+
+Test one part at a time: LCD, button, buzzer, then mic, then speaker.
+
+## Adding an integration
+
+Each integration is a Python file in `hub/tools/` with plain functions that have type hints and a docstring. The agent sees the docstring as the tool description.
+
+1. Copy `hub/tools/notes.py` to `hub/tools/<name>.py` and write your functions.
+2. Add them to `TOOLS` in `hub/tools/__init__.py`.
+3. Test with `python cli.py "<something that should use it>"`.
+
+Rules: start read-only, and make anything that sends or writes ask for spoken confirmation first. Use test accounts on stage.
+
+## Team
+
+| Who | Area |
+| --- | --- |
+| Hardware pair | Charm wiring, firmware, LCD states, audio tuning |
+| Software pair | Hub, agent prompt, integrations |
+
+## Repo layout
+
+```
+firmware/charm/   ESP32 sketch (Arduino)
+hub/              Raspberry Pi hub: WebSocket server, speech, agent, tools
+docs/             Hardware guide, original plan, wiring diagrams
+tools/pincheck.py Checks the ESP32 pin map for conflicts
+```
+
+## Status
+
+Starter code. Not yet tested on real hardware. Gemini model names are set in `hub/.env` and may need updating.

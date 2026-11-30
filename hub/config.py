@@ -1,0 +1,28 @@
+"""Settings loaded from hub/.env."""
+import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+HUB_DIR = Path(__file__).resolve().parent
+load_dotenv(HUB_DIR / ".env")
+
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+AGENT_MODEL = os.getenv("AGENT_MODEL", "gemini-2.5-flash")
+STT_MODEL = os.getenv("STT_MODEL", "gemini-2.5-flash")
+TTS_MODEL = os.getenv("TTS_MODEL", "gemini-2.5-flash-preview-tts")
+TTS_VOICE = os.getenv("TTS_VOICE", "Kore")
+
+HUB_HOST = os.getenv("HUB_HOST", "0.0.0.0")
+HUB_PORT = int(os.getenv("HUB_PORT", "8765"))
+
+DATA_DIR = HUB_DIR / "data"
+DATA_DIR.mkdir(exist_ok=True)
+
+# Audio format shared with the Charm firmware.
+CHARM_RATE = 16000  # Hz, 16-bit signed, mono
+
+
+def require_key() -> None:
+    if not GEMINI_API_KEY:
+        raise SystemExit("GEMINI_API_KEY is missing. Copy hub/.env.example to hub/.env and add your key.")
