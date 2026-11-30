@@ -224,7 +224,9 @@ def draft_email(to: str, subject: str, body: str) -> dict:
         from email.message import EmailMessage
 
         m = EmailMessage()
-        m["To"], m["Subject"], m.set_content(body)
+        m["To"] = to
+        m["Subject"] = subject
+        m.set_content(body)
         raw = base64.urlsafe_b64encode(m.as_bytes()).decode()
         draft["gmail_id"] = svc.users().drafts().create(userId="me", body={"message": {"raw": raw}}).execute()["id"]
     _save_draft(draft)
