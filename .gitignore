@@ -1,6 +1,7 @@
 # Secrets
 .env
 firmware/charm/config.h
+hub/client_secret.json
 
 # Python
 __pycache__/

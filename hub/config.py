@@ -27,6 +27,11 @@ WAKE_PHRASE = os.getenv("WAKE_PHRASE", "hey mel")
 WAKE_THRESHOLD = float(os.getenv("WAKE_THRESHOLD", "300"))  # RMS; below this is silence
 END_SILENCE_S = float(os.getenv("END_SILENCE_S", "1.0"))  # silence that closes a question
 
+# Notion: internal integration token and the parent page shared with it. See docs/AI.md.
+NOTION_TOKEN = os.getenv("NOTION_TOKEN", "")
+NOTION_PARENT_PAGE_ID = os.getenv("NOTION_PARENT_PAGE_ID", "")
+NOTION_VERSION = os.getenv("NOTION_VERSION", "2022-06-28")
+
 
 def require_key() -> None:
     if not GEMINI_API_KEY:
