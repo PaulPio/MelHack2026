@@ -69,6 +69,16 @@ h2 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; color
 .state { margin: 10px 0 16px; color: var(--muted); }
 .state strong { color: var(--ink); }
 
+.talk {
+  width: 100%; padding: 16px; font-size: 1.05rem; font-weight: 600; border-radius: 10px;
+  user-select: none; -webkit-user-select: none; touch-action: none;
+}
+.talk.live { background: #d93a3a; border-color: #d93a3a; animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 6px rgba(217, 58, 58, 0.25); } }
+@media (prefers-reduced-motion: reduce) { .talk.live { animation: none; } }
+.hint { margin: 6px 0 16px; font-size: 0.8rem; color: var(--muted); }
+kbd { font-family: inherit; font-size: 0.75rem; padding: 1px 5px; border: 1px solid var(--line); border-radius: 4px; }
+
 .ask label { font-size: 0.9rem; }
 .ask-row { display: flex; gap: 8px; margin: 6px 0 8px; }
 input[type="text"] {

@@ -1,5 +1,7 @@
 # Hardware build, step by step
 
+> **Superseded in part (2026-11-30).** The team dropped the Raspberry Pi: the hub runs on a Mac, the ESP32 drives only the amp and speaker (BCK 14, WS 13, DIN 32, power from VIN, no MCLK), and the LCD is on an Arduino UNO Q at 5V. See [INTEGRATION.md](INTEGRATION.md) and [../hardware-tests/SETUP_LOG.md](../hardware-tests/SETUP_LOG.md). The steps below are kept for the full Charm build.
+
 Build and test one block at a time. Unplug USB before changing any wire. Pin numbers assume a classic ESP32 DevKit; if yours is an S3 or C3, stop and remap first.
 
 ## 0. Gather

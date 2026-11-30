@@ -27,6 +27,9 @@
       </div>
       <p class="state">State: <strong id="state">Idle</strong></p>
 
+      <button type="button" id="talk" class="talk" aria-describedby="talk-hint">Hold to talk</button>
+      <p id="talk-hint" class="hint">Uses this computer's mic. Or hold <kbd>Space</kbd>.</p>
+
       <form id="ask-form" class="ask" autocomplete="off">
         <label for="ask-input">Type to Charm</label>
         <div class="ask-row">
@@ -35,7 +38,7 @@
         </div>
         <label class="check">
           <input id="speak" type="checkbox" checked>
-          Speak the answer on the Charm
+          Speak answers (here and on the Charm)
         </label>
       </form>
 

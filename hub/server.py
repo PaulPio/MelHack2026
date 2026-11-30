@@ -1,9 +1,13 @@
 """The hub: one process serving the Charm, the dashboard and its web page.
 
   ws://<pi>:8765/charm   the ESP32 Charm (protocol in firmware/charm/charm.ino)
-  ws://<pi>:8765/ui      dashboards (live events, typed prompts)
+  ws://<pi>:8765/ui      dashboards (live events, typed prompts, computer mic)
   http://<pi>:8765/      the dashboard page (hub/web/)
   http://<pi>:8765/api/notes   notes as JSON
+  http://<pi>:8765/api/audio/<id>.wav   recent spoken replies
+
+Runs the same on a Mac: open http://localhost:8765/ and use "Hold to talk"
+(browsers only allow the mic on localhost or HTTPS).
 
 Run: python server.py
 """
@@ -19,7 +23,7 @@ from websockets.http11 import Response
 
 import config
 from agent import Agent
-from audio import chunks, resample
+from audio import chunks, pcm_to_wav, resample
 from events import Bus
 from speech import synthesize, transcribe
 from tools.notes import search_notes
@@ -30,10 +34,13 @@ log = logging.getLogger("hub")
 
 WEB_DIR = config.HUB_DIR / "web"
 CHUNK_BYTES = 2048  # 64 ms of 16 kHz 16-bit audio per message
+MAX_CLIPS = 5  # spoken replies kept for dashboards
 
 bus = Bus()
 charms: set = set()
 turn_lock = asyncio.Lock()
+clips: dict[int, bytes] = {}
+next_clip_id = 0
 
 
 def on_tool(name: str, args: dict, result) -> None:
@@ -61,21 +68,31 @@ async def status(text: str) -> None:
     await to_charms(type="status", text=text)
 
 
-async def speak_on_charms(headline: str, speech: str) -> None:
+def store_clip(wav: bytes) -> int:
+    """Keep the last few spoken replies so dashboards can play them from /api/audio/<id>.wav."""
+    global next_clip_id
+    next_clip_id += 1
+    clips[next_clip_id] = wav
+    for old in [k for k in clips if k <= next_clip_id - MAX_CLIPS]:
+        del clips[old]
+    return next_clip_id
+
+
+async def speak_reply(headline: str, speech: str) -> None:
+    """Synthesize the reply once, then play it on the Charm and offer it to dashboards."""
     bus.emit("lcd", lines=[headline[:16], headline[16:32]])
-    if not charms:
-        await to_charms(type="say", text=headline)
-        return
     bus.emit("status", text="Speaking")
     audio, rate = await asyncio.to_thread(synthesize, speech)
-    audio = resample(audio, rate, config.CHARM_RATE)
+    bus.emit("audio", id=store_clip(pcm_to_wav(audio, rate)))
     await to_charms(type="say", text=headline)
-    for ws in list(charms):
-        try:
-            for part in chunks(audio, CHUNK_BYTES):
-                await ws.send(part)
-        except Exception:
-            charms.discard(ws)
+    if charms:
+        pcm16k = resample(audio, rate, config.CHARM_RATE)
+        for ws in list(charms):
+            try:
+                for part in chunks(pcm16k, CHUNK_BYTES):
+                    await ws.send(part)
+            except Exception:
+                charms.discard(ws)
     await to_charms(type="done")
 
 
@@ -96,12 +113,26 @@ async def run_turn(text: str, source: str, speak: bool) -> None:
         log.info("reply: %s | %s", reply.headline, reply.speech)
         bus.emit("reply", headline=reply.headline, speech=reply.speech)
         if speak:
-            await speak_on_charms(reply.headline, reply.speech)
+            await speak_reply(reply.headline, reply.speech)
         else:
             await to_charms(type="say", text=reply.headline)
             await to_charms(type="done")
             bus.emit("lcd", lines=[reply.headline[:16], reply.headline[16:32]])
         bus.emit("status", text="Idle")
+
+
+async def voice_turn(pcm: bytes, rate: int, source: str, speak: bool) -> None:
+    """Recorded 16-bit mono PCM (from the Charm or a dashboard mic) -> one turn."""
+    if len(pcm) < rate * 2 // 4:  # ignore taps shorter than 0.25 s
+        await fail("Too short: hold to talk")
+        return
+    await status("Hearing you...")
+    text = await asyncio.to_thread(transcribe, pcm, rate)
+    log.info("heard (%s): %r", source, text)
+    if not text:
+        await fail("Didn't catch that")
+        return
+    await run_turn(text, source=source, speak=speak)
 
 
 # ---------- WebSocket handlers ----------
@@ -125,22 +156,43 @@ async def charm_handler(ws) -> None:
         end_silence_s=config.END_SILENCE_S,
         rate=config.CHARM_RATE,
     )
+    pcm = bytearray()
+    rate = config.CHARM_RATE
+    recording = False
     try:
         async for message in ws:
-            if not isinstance(message, bytes):
-                continue  # voice only: the Charm streams audio, it sends no control messages
-            events = await asyncio.to_thread(detector.feed, message)
-            for event in events:
-                if event["type"] == "wake":
-                    bus.emit("wake", phrase=config.WAKE_PHRASE)
-                    await status("Listening...")
-                elif event["type"] == "command":
-                    try:
-                        await charm_turn(detector, event["text"])
-                    except Exception as exc:  # keep the Charm alive on any failure
-                        log.exception("turn failed")
-                        detector.reset()
-                        await fail(str(exc))
+            if isinstance(message, bytes):
+                if recording:
+                    pcm.extend(message)
+                    continue
+                # A wake-word client streams audio with no control messages; the
+                # Charm sends start/end around its PCM and is handled below.
+                events = await asyncio.to_thread(detector.feed, message)
+                for event in events:
+                    if event["type"] == "wake":
+                        bus.emit("wake", phrase=config.WAKE_PHRASE)
+                        await status("Listening...")
+                    elif event["type"] == "command":
+                        try:
+                            await charm_turn(detector, event["text"])
+                        except Exception as exc:  # keep the Charm alive on any failure
+                            log.exception("turn failed")
+                            detector.reset()
+                            await fail(str(exc))
+                continue
+            msg = json.loads(message)
+            if msg.get("type") == "start":
+                pcm.clear()
+                rate = int(msg.get("rate", config.CHARM_RATE))
+                recording = True
+                bus.emit("status", text="Listening...")
+            elif msg.get("type") == "end" and recording:
+                recording = False
+                try:
+                    await voice_turn(bytes(pcm), rate, source="charm", speak=True)
+                except Exception as exc:  # keep the Charm alive on any failure
+                    log.exception("turn failed")
+                    await fail(str(exc))
     finally:
         charms.discard(ws)
         bus.emit("charm", connected=bool(charms))
@@ -148,17 +200,34 @@ async def charm_handler(ws) -> None:
 
 
 async def ui_handler(ws) -> None:
+    """Dashboards: typed prompts ("ask") and the computer's mic (start, PCM frames, end)."""
     bus.clients.add(ws)
+    pcm = bytearray()
+    rate = config.CHARM_RATE
+    recording = False
     try:
         await ws.send(json.dumps(bus.snapshot(), default=str))
         async for message in ws:
+            if isinstance(message, bytes):
+                if recording:
+                    pcm.extend(message)
+                continue
             msg = json.loads(message)
-            if msg.get("type") == "ask" and str(msg.get("text", "")).strip():
-                try:
-                    await run_turn(msg["text"].strip(), source="dashboard", speak=bool(msg.get("speak")))
-                except Exception as exc:
-                    log.exception("turn failed")
-                    await fail(str(exc))
+            kind = msg.get("type")
+            try:
+                if kind == "ask" and str(msg.get("text", "")).strip():
+                    await run_turn(msg["text"].strip(), source="typed", speak=bool(msg.get("speak")))
+                elif kind == "start":
+                    pcm.clear()
+                    rate = int(msg.get("rate", config.CHARM_RATE))
+                    recording = True
+                    await status("Listening...")
+                elif kind == "end" and recording:
+                    recording = False
+                    await voice_turn(bytes(pcm), rate, source="mic", speak=bool(msg.get("speak")))
+            except Exception as exc:
+                log.exception("turn failed")
+                await fail(str(exc))
     finally:
         bus.clients.discard(ws)
 
@@ -191,6 +260,12 @@ def process_request(connection, request):
     if path == "/api/notes":
         body = json.dumps(search_notes("", limit=50)).encode()
         return http_response(HTTPStatus.OK, body, "application/json")
+    if path.startswith("/api/audio/") and path.endswith(".wav"):
+        clip = path[len("/api/audio/") : -len(".wav")]
+        wav = clips.get(int(clip)) if clip.isdigit() else None
+        if wav is None:
+            return http_response(HTTPStatus.NOT_FOUND, b"Not found", "text/plain")
+        return http_response(HTTPStatus.OK, wav, "audio/wav")
     if path == "/api/health":
         return http_response(HTTPStatus.OK, json.dumps(bus.state).encode(), "application/json")
     name = "index.html" if path == "/" else path.lstrip("/")
