@@ -15,6 +15,8 @@ TTS_VOICE = os.getenv("TTS_VOICE", "Kore")
 # Text to speech: "gemini" (falls back to macOS if the TTS model is unavailable) or "macos".
 TTS_ENGINE = os.getenv("TTS_ENGINE", "gemini").lower()
 MACOS_VOICE = os.getenv("MACOS_VOICE", "")  # e.g. "Samantha"; empty = system default voice
+# Model for the web_search tool (Google Search grounding); empty = AGENT_MODEL.
+SEARCH_MODEL = os.getenv("SEARCH_MODEL", "")
 
 HUB_HOST = os.getenv("HUB_HOST", "0.0.0.0")
 HUB_PORT = int(os.getenv("HUB_PORT", "8765"))

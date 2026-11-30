@@ -8,6 +8,7 @@ from .brief import daily_brief
 from .email import draft_email, list_email, read_email, send_email
 from .notes import save_note, search_notes
 from .notion import read_notion_page, save_notion_note, search_notion
+from .web import web_search
 
 TOOLS = [
     save_note,
@@ -20,4 +21,5 @@ TOOLS = [
     search_notion,
     read_notion_page,
     save_notion_note,
+    web_search,
 ]

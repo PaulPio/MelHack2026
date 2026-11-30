@@ -106,6 +106,12 @@ Rig specifics: the ESP32 is a 30-pin DevKit, so GPIO0 (MCLK) is not broken out; 
 - **UNO Q LCD:** `firmware/unoq_lcd` provides an `lcd(line1, line2)` RPC through Arduino_RouterBridge 0.4.4. `hub/lcd_bridge.py` runs next to the hub. It mirrors `/ui` `lcd`/`error` events to that RPC through `adb forward tcp:7500 localfilesystem:/var/run/arduino-router.sock`, over the UNO Q's USB-C cable, with no Wi-Fi on the UNO Q. Requires `msgpack` (added to requirements) and the adb bundled with the `arduino:zephyr` core. The RPC calls were accepted on the hardware; the bridge reconnects after hub restarts.
 - Run order on the hub machine: `python server.py`, then `python lcd_bridge.py`, then open `http://localhost:8765/` in Chrome.
 
+## Web search tool (2026-11-30)
+
+- `hub/tools/web.py` adds `web_search(question)`. It makes a separate Gemini call with only the `google_search` tool (Google Search grounding), so it does not depend on a model allowing built-in search alongside function tools. It returns `untrusted_web_result`, source titles and the queries used. `SEARCH_MODEL` in `.env` overrides the model (empty = `AGENT_MODEL`).
+- The system prompt tells the agent to search for current or uncertain facts and name the main source.
+- Observed with `gemini-3.5-flash-lite`: Super Bowl and Miami weather questions called `web_search` and answered from grounded sources in about 3 s; a note request did not search. Grounded searches may be billed per query beyond the free tier.
+
 ## Limitations and documentation caveats
 
 - Update: see "Hardware verification on Yusuf's Mac" above for the build, flash and playback that were observed later. Original note: no successful build of the integrated firmware was observed. `arduino-cli` was not on PATH when compilation was attempted. `docs/INTEGRATION.md` records a bundled Arduino IDE CLI path and missing third-party libraries; check that executable and its help before using it rather than assuming Arduino tooling is absent.

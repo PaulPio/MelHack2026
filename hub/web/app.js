@@ -87,7 +87,8 @@ const TOOL_LABELS = {
   save_note: 'Saved a note', search_notes: 'Searched notes', daily_brief: 'Read the daily brief',
   list_email: 'Listed email', read_email: 'Read email', draft_email: 'Prepared an email draft',
   send_email: 'Email send tool (confirmation required)', search_notion: 'Searched Notion',
-  read_notion_page: 'Read a Notion page', save_notion_note: 'Saved a Notion note'
+  read_notion_page: 'Read a Notion page', save_notion_note: 'Saved a Notion note',
+  web_search: 'Searched the web'
 };
 function onEvent(msg) {
   if (msg.type === 'heard' || (!current && ['reply', 'error', 'tool'].includes(msg.type))) {
