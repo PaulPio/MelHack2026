@@ -77,9 +77,24 @@ Tests include JavaScript syntax, mocked headless-browser behavior, route/assets 
 
 Git push succeeded, and `git ls-remote` confirmed integration SHA `77d3538d0748b5076b5b240882a9c38222ec30ca` on the remote branch. No merge into `main` was performed.
 
+## Hardware verification on Yusuf's Mac (2026-11-30, after `16a1046`)
+
+Observed on the hardware machine with the integration branch at `16a1046`:
+
+- Tooling: macOS 15.6 (Apple Silicon), `arduino-cli` 1.6.0, ESP32 core `esp32:esp32` 3.3.12, WebSockets 2.7.2, LiquidCrystal I2C 1.1.2.
+- Build: `arduino-cli compile -b esp32:esp32:esp32 firmware/charm` succeeded, 1,128,167 bytes (86% of flash). Private `config.h` from the earlier rig was used; it has no `CONTINUOUS_MIC` or `SPEAKER_ATTEN_SHIFT`, so the firmware defaults applied (continuous mic off, no attenuation).
+- Flash: uploaded to the classic ESP32 (ESP32-D0WD-V3, CP2102). It joined the hotspot as 172.20.10.3 and connected to `/charm` on the Mac at 172.20.10.12.
+- Playback: typed requests from `/ui` with `speak: true` were streamed to the device and heard on the Freenove ES7148 amp and speaker. Four turns in a row all produced audio (about 0.6 s each), with no device disconnects.
+- Reconnect: after the hub process was stopped and restarted, the device reconnected in about 3 s and played the next reply.
+- Hub tests: all 52 pass with 1 skipped, run as `cd hub/tests && python -m unittest test_brief test_email_confirm test_frontend test_notion test_protocol test_wake`. `python -m unittest discover -s hub/tests` from the repo root fails on this machine because `hub/tests` is not a package.
+
+Not covered by these runs: the hub used stubbed `transcribe`, `synthesize` and `Agent.ask` (no `hub/.env` with a Gemini key on this machine), so replies were a test tone, not speech. Device microphone, button and continuous wake mode were not tested, because no mic or button is wired to the ESP32. The UNO Q LCD is still not linked.
+
+Rig specifics: the ESP32 is a 30-pin DevKit, so GPIO0 (MCLK) is not broken out; the ES7148 works without MCLK. The amp is powered from VIN. The iPhone hotspot gives the Mac IPv6 only by default, so the Mac uses manual IPv4 172.20.10.12 / 255.255.255.240, router 172.20.10.1.
+
 ## Limitations and documentation caveats
 
-- No successful build of the integrated firmware was observed. `arduino-cli` was not on PATH when compilation was attempted. `docs/INTEGRATION.md` records a bundled Arduino IDE CLI path and missing third-party libraries; check that executable and its help before using it rather than assuming Arduino tooling is absent.
+- Update: see "Hardware verification on Yusuf's Mac" above for the build, flash and playback that were observed later. Original note: no successful build of the integrated firmware was observed. `arduino-cli` was not on PATH when compilation was attempted. `docs/INTEGRATION.md` records a bundled Arduino IDE CLI path and missing third-party libraries; check that executable and its help before using it rather than assuming Arduino tooling is absent.
 - Private `firmware/charm/config.h` was absent on this Windows checkout when checked. The hardware-test machine may have its own configuration.
 - The current integrated firmware was not flashed or physically tested during this integration session. Speaker playback, reconnect behavior, microphone levels, and echo recovery remain unverified here.
 - Live Gemini speech/model availability, Gmail authorization, Notion permissions, and quotas were not established by these regression tests.
@@ -89,9 +104,9 @@ Git push succeeded, and `git ls-remote` confirmed integration SHA `77d3538d0748b
 
 ## Next priorities
 
-1. Build the integrated firmware using the actual Arduino toolchain and required libraries; record the exact output and board/core versions.
-2. Configure and flash the test ESP32 with the correct network/hub address. Start the hub, observe `/api/health` and the actual `/charm` connection, then test browser microphone to speaker using safe prompts.
-3. Verify repeated replies and network reconnects. If microphone hardware is present, test push-to-talk and continuous wake separately, especially microphone recovery after playback.
+1. Done on the hardware machine (see above): firmware build with recorded versions.
+2. Done with stubbed cloud calls: flash, `/charm` connection and typed-request playback. Still to do: the browser microphone to speaker with a real Gemini key.
+3. Done for repeated replies and hub restarts. Still to do: hotspot (Wi-Fi) drop and rejoin. If microphone hardware is present, test push-to-talk and continuous wake separately, especially microphone recovery after playback.
 4. Validate live cloud services explicitly with authorized accounts and read-only operations first. Any real send/write needs appropriate user approval.
 5. Integrate the separate UNO Q LCD only if required for the demo; it is separate unfinished work, not a completed part of the speaker test path.
 
