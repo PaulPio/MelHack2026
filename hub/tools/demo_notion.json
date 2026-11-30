@@ -1,0 +1,23 @@
+[
+  {
+    "id": "np1",
+    "title": "Hackathon run sheet",
+    "edited": "2026-11-30T09:15:00",
+    "url": "https://www.notion.so/demo/np1",
+    "body": "09:00 setup on the table\n11:30 micropython upload\n14:45 dry run of the demo\n15:00 Demo slot confirmed for 15:00 on stage\nBring the spare battery pack."
+  },
+  {
+    "id": "np2",
+    "title": "Hardware notes",
+    "edited": "2026-11-29T18:40:00",
+    "url": "https://www.notion.so/demo/np2",
+    "body": "ESP32-S3 over USB-C, INMP441 mic on I2S, MAX98357A speaker.\nWake word runs on the Pi, not the board.\nPin map lives in docs/HARDWARE.md."
+  },
+  {
+    "id": "np3",
+    "title": "Judge questions",
+    "edited": "2026-11-28T12:05:00",
+    "url": "https://www.notion.so/demo/np3",
+    "body": "What is new here?\nWhy does the assistant need to live on a device?\nHow do you keep it from sending an email by accident?"
+  }
+]

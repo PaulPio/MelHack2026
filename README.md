@@ -28,8 +28,8 @@ Built at MelHack 2026 with [Mel](https://www.openmel.dev/), the agentic terminal
 
 API keys live only on the hub, never in the ESP32 firmware.
 
-The device is voice-only: there is no button. Wake word, email tools and the confirmation rule are
-in [docs/AI.md](docs/AI.md).
+The device is voice-only: there is no button. Wake word, email and Notion tools, and the
+confirmation rule are in [docs/AI.md](docs/AI.md).
 
 ## Backend and frontend
 

@@ -7,6 +7,7 @@ local notes must be confirmed by the user first (see confirm.py and the system p
 from .brief import daily_brief
 from .email import draft_email, list_email, read_email, send_email
 from .notes import save_note, search_notes
+from .notion import read_notion_page, save_notion_note, search_notion
 
 TOOLS = [
     save_note,
@@ -16,4 +17,7 @@ TOOLS = [
     read_email,
     draft_email,
     send_email,
+    search_notion,
+    read_notion_page,
+    save_notion_note,
 ]
