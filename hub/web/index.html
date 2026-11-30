@@ -3,70 +3,77 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Charm Hub</title>
+  <title>Alfred</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Instrument+Serif&family=JetBrains+Mono:wght@400;500&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="top">
-    <div class="brand">
-      <span class="logo" aria-hidden="true"></span>
-      <h1>Charm Hub</h1>
-    </div>
-    <div class="pills">
-      <span id="hub-pill" class="pill off" role="status">Hub offline</span>
-      <span id="charm-pill" class="pill off" role="status">Charm not connected</span>
-    </div>
-  </header>
-
-  <main class="grid">
-    <section class="panel device" aria-labelledby="device-h">
-      <h2 id="device-h">Device</h2>
-      <div class="lcd" aria-label="LCD screen">
-        <div id="lcd-1" class="lcd-line">Charm</div>
-        <div id="lcd-2" class="lcd-line"></div>
+  <div class="app" id="top">
+    <nav class="rail" aria-label="Sections"><div class="rail-inner">
+      <span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+      <a href="#top" class="active" aria-label="Home" title="Home"><svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/></svg></a>
+      <a href="#tools" aria-label="Tools" title="Tools"><svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg></a>
+      <a href="#requests-sec" aria-label="Requests" title="Requests"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4zM8 9h8M8 12h5"/></svg></a>
+      <a href="#notes" aria-label="Notes" title="Notes"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM9 11h7M9 15h7"/></svg></a>
+      <div class="theme" role="group" aria-label="Theme">
+        <button type="button" id="theme-light" aria-label="Light theme" aria-pressed="false">☀</button>
+        <button type="button" id="theme-dark" aria-label="Dark theme" aria-pressed="false">☾</button>
       </div>
-      <p class="state">State: <strong id="state">Idle</strong></p>
-
-      <button type="button" id="talk" class="talk" aria-describedby="talk-hint">Hold to talk</button>
-      <p id="talk-hint" class="hint">Uses this computer's mic. Or hold <kbd>Space</kbd>.</p>
-
-      <form id="ask-form" class="ask" autocomplete="off">
-        <label for="ask-input">Type to Charm</label>
-        <div class="ask-row">
-          <input id="ask-input" type="text" placeholder="Give me my daily brief" required>
-          <button type="submit" id="ask-btn">Send</button>
+    </div></nav>
+    <main class="stage">
+      <header class="greet">
+        <div><h1 id="greeting">Good day!</h1><p class="sub">Your notes, email, and Notion, all in one place.</p></div>
+        <div class="pills"><span id="hub-pill" class="pill off" role="status">Hub offline</span><span id="charm-pill" class="pill off" role="status">Alfred disconnected</span></div>
+      </header>
+      <section class="hero" aria-labelledby="hero-h">
+        <div id="orb" class="orb" data-mode="idle" aria-hidden="true"><span class="halo"></span><span class="arc"></span><img class="core" src="assets/mic-inverted.png" alt=""></div>
+        <span id="state" class="chip" role="status">Ready</span>
+        <h2 id="hero-h">Alfred</h2>
+        <p id="hint" class="lede">Ask Alfred about your notes, email, or Notion pages.</p>
+        <form id="ask-form" class="ask" autocomplete="off">
+          <label for="ask-input" class="sr">Type a request for Alfred</label>
+          <input id="ask-input" type="text" placeholder="Type a request" required>
+          <button type="submit" id="ask-btn" class="primary" disabled>Send</button>
+        </form>
+        <label class="check" for="speak"><input id="speak" type="checkbox" checked>Speak answers here and on Alfred</label>
+        <button type="button" id="talk" class="primary" aria-describedby="talk-hint" disabled>Hold to talk</button>
+        <p id="talk-hint" class="sub">Uses this computer's microphone. Hold with pointer, Enter, or Space.</p>
+        <div class="quick" aria-label="Example requests">
+          <button type="button" data-say="Give me my daily brief.">Daily brief</button>
+          <button type="button" data-say="Find my notes on the hackathon.">Find notes</button>
+          <button type="button" data-say="List my recent email.">Recent email</button>
+          <button type="button" data-say="Search Notion for my project notes.">Search Notion</button>
         </div>
-        <label class="check">
-          <input id="speak" type="checkbox" checked>
-          Speak answers (here and on the Charm)
-        </label>
-      </form>
-
-      <div class="quick" aria-label="Demo prompts">
-        <button type="button" data-say="Give me my daily brief.">Daily brief</button>
-        <button type="button" data-say="Save a note: call the printer on Monday.">Save a note</button>
-        <button type="button" data-say="Find my notes on the hackathon.">Find notes</button>
+      </section>
+      <section id="tools" class="block" aria-labelledby="tools-h">
+        <div class="block-head"><div><h2 id="tools-h">Your everyday assistant</h2><p class="sub">Real answers from your connected tools.</p></div></div>
+        <div class="cards">
+          <article class="study"><span class="tile pink" aria-hidden="true">N</span><h3>Notes</h3><p>Save a thought or find something you wrote.</p><button type="button" data-say="Find my notes on the hackathon.">Find my notes</button></article>
+          <article class="study"><span class="tile blue" aria-hidden="true">@</span><h3>Email</h3><p>Read messages or prepare a draft. Sending requires your explicit confirmation.</p><button type="button" data-say="List my recent email.">Recent email</button></article>
+          <article class="study"><span class="tile mint" aria-hidden="true">N</span><h3>Notion</h3><p>Search your workspace, read a page, or save a note.</p><button type="button" data-say="Search Notion for my project notes.">Search Notion</button></article>
+        </div>
+      </section>
+      <div class="split">
+        <section id="requests-sec" class="block" aria-labelledby="req-h">
+          <div class="block-head"><div><h2 id="req-h">Requests</h2><p class="sub">Everything said to Alfred, newest first.</p></div>
+            <div class="filters" role="group" aria-label="Filter requests">
+              <button type="button" data-filter="all" aria-pressed="true">All <span id="n-all">0</span></button>
+              <button type="button" data-filter="charm" aria-pressed="false">Alfred voice <span id="n-charm">0</span></button>
+              <button type="button" data-filter="dashboard" aria-pressed="false">Dashboard <span id="n-dashboard">0</span></button>
+            </div>
+          </div>
+          <p id="empty" class="empty"><strong>Nothing in this view yet.</strong> Ask Alfred a question to get started.</p>
+          <ol id="requests" class="requests" data-filter="all" aria-live="polite"></ol>
+        </section>
+        <aside class="side">
+          <section class="card" aria-labelledby="lcd-h"><h3 id="lcd-h" class="label">On Alfred's screen</h3><div class="lcd" aria-label="Alfred LCD screen"><div id="lcd-1" class="lcd-line">Alfred</div><div id="lcd-2" class="lcd-line"></div></div></section>
+          <section id="notes" class="card" aria-labelledby="notes-h"><div class="card-row"><h3 id="notes-h" class="label">Saved notes <span id="notes-count" class="count">0</span></h3><button type="button" id="notes-refresh" class="ghost">Refresh</button></div><ul id="notes-list" class="notes"><li class="empty-line">Loading notes…</li></ul></section>
+        </aside>
       </div>
-    </section>
-
-    <section class="panel feed-panel" aria-labelledby="feed-h">
-      <h2 id="feed-h">Conversation</h2>
-      <ol id="feed" class="feed" aria-live="polite">
-        <li class="empty">Hold the Charm's button and talk, or type a prompt.</li>
-      </ol>
-    </section>
-
-    <section class="panel notes-panel" aria-labelledby="notes-h">
-      <div class="panel-head">
-        <h2 id="notes-h">Notes</h2>
-        <button type="button" id="notes-refresh" class="ghost">Refresh</button>
-      </div>
-      <ul id="notes" class="notes">
-        <li class="empty">No notes yet.</li>
-      </ul>
-    </section>
-  </main>
-
+    </main>
+  </div>
   <script src="app.js"></script>
 </body>
 </html>

@@ -35,9 +35,14 @@ log = logging.getLogger("hub")
 WEB_DIR = config.HUB_DIR / "web"
 CHUNK_BYTES = 2048  # 64 ms of 16 kHz 16-bit audio per message
 MAX_CLIPS = 5  # spoken replies kept for dashboards
+MIN_SAMPLE_RATE = 8000
+MAX_SAMPLE_RATE = 96000
+MAX_RECORDING_SECONDS = 30
+MAX_PCM_BYTES = MAX_SAMPLE_RATE * 2 * MAX_RECORDING_SECONDS
 
 bus = Bus()
 charms: set = set()
+detectors: set[WakeDetector] = set()
 turn_lock = asyncio.Lock()
 clips: dict[int, bytes] = {}
 next_clip_id = 0
@@ -102,32 +107,73 @@ async def fail(text: str) -> None:
     await to_charms(type="error", text=text[:40])
 
 
+def parse_message(raw: str) -> dict | None:
+    try:
+        msg = json.loads(raw)
+    except Exception:
+        return None
+    return msg if isinstance(msg, dict) else None
+
+
+def clean_rate(value) -> int:
+    try:
+        rate = int(value)
+    except (TypeError, ValueError):
+        return config.CHARM_RATE
+    return max(MIN_SAMPLE_RATE, min(MAX_SAMPLE_RATE, rate))
+
+
+def append_pcm(buf: bytearray, chunk: bytes, rate: int) -> None:
+    limit = min(MAX_PCM_BYTES, rate * 2 * MAX_RECORDING_SECONDS)
+    room = limit - len(buf)
+    if room > 0:
+        buf.extend(chunk[:room])
+
+
+def set_detectors_busy(active: bool) -> None:
+    for detector in list(detectors):
+        if active:
+            detector.busy()
+        else:
+            detector.reset()
+
+
 # ---------- One conversation turn ----------
 
 async def run_turn(text: str, source: str, speak: bool) -> None:
     """Heard text -> agent -> reply, shown everywhere and spoken on the Charm if asked."""
     async with turn_lock:
-        bus.emit("heard", text=text, source=source)
-        await status("Thinking...")
-        reply = await asyncio.to_thread(agent.ask, text)
-        log.info("reply: %s | %s", reply.headline, reply.speech)
-        bus.emit("reply", headline=reply.headline, speech=reply.speech)
-        if speak:
-            await speak_reply(reply.headline, reply.speech)
-        else:
-            await to_charms(type="say", text=reply.headline)
-            await to_charms(type="done")
-            bus.emit("lcd", lines=[reply.headline[:16], reply.headline[16:32]])
-        bus.emit("status", text="Idle")
+        set_detectors_busy(True)
+        try:
+            bus.emit("heard", text=text, source=source)
+            await status("Thinking...")
+            reply = await asyncio.to_thread(agent.ask, text)
+            log.info("reply: %s | %s", reply.headline, reply.speech)
+            bus.emit("reply", headline=reply.headline, speech=reply.speech)
+            if speak:
+                await speak_reply(reply.headline, reply.speech)
+            else:
+                await to_charms(type="say", text=reply.headline)
+                await to_charms(type="done")
+                bus.emit("lcd", lines=[reply.headline[:16], reply.headline[16:32]])
+            bus.emit("status", text="Idle")
+        finally:
+            set_detectors_busy(False)
 
 
 async def voice_turn(pcm: bytes, rate: int, source: str, speak: bool) -> None:
     """Recorded 16-bit mono PCM (from the Charm or a dashboard mic) -> one turn."""
+    rate = clean_rate(rate)
+    pcm = pcm[: len(pcm) // 2 * 2]
     if len(pcm) < rate * 2 // 4:  # ignore taps shorter than 0.25 s
         await fail("Too short: hold to talk")
         return
-    await status("Hearing you...")
-    text = await asyncio.to_thread(transcribe, pcm, rate)
+    set_detectors_busy(True)
+    try:
+        await status("Hearing you...")
+        text = await asyncio.to_thread(transcribe, pcm, rate)
+    finally:
+        set_detectors_busy(False)
     log.info("heard (%s): %r", source, text)
     if not text:
         await fail("Didn't catch that")
@@ -151,11 +197,12 @@ async def charm_handler(ws) -> None:
     charms.add(ws)
     bus.emit("charm", connected=True)
     detector = WakeDetector(
-        transcribe=transcribe,
+        transcribe=lambda pcm: transcribe(pcm, config.CHARM_RATE),
         threshold=config.WAKE_THRESHOLD,
         end_silence_s=config.END_SILENCE_S,
         rate=config.CHARM_RATE,
     )
+    detectors.add(detector)
     pcm = bytearray()
     rate = config.CHARM_RATE
     recording = False
@@ -163,7 +210,9 @@ async def charm_handler(ws) -> None:
         async for message in ws:
             if isinstance(message, bytes):
                 if recording:
-                    pcm.extend(message)
+                    append_pcm(pcm, message, rate)
+                    continue
+                if turn_lock.locked():
                     continue
                 # A wake-word client streams audio with no control messages; the
                 # Charm sends start/end around its PCM and is handled below.
@@ -180,11 +229,14 @@ async def charm_handler(ws) -> None:
                             detector.reset()
                             await fail(str(exc))
                 continue
-            msg = json.loads(message)
+            msg = parse_message(message)
+            if msg is None:
+                continue
             if msg.get("type") == "start":
                 pcm.clear()
-                rate = int(msg.get("rate", config.CHARM_RATE))
+                rate = clean_rate(msg.get("rate", config.CHARM_RATE))
                 recording = True
+                detector.reset()
                 bus.emit("status", text="Listening...")
             elif msg.get("type") == "end" and recording:
                 recording = False
@@ -193,7 +245,10 @@ async def charm_handler(ws) -> None:
                 except Exception as exc:  # keep the Charm alive on any failure
                     log.exception("turn failed")
                     await fail(str(exc))
+                finally:
+                    pcm.clear()
     finally:
+        detectors.discard(detector)
         charms.discard(ws)
         bus.emit("charm", connected=bool(charms))
         log.info("Charm disconnected: %s", ws.remote_address)
@@ -210,21 +265,26 @@ async def ui_handler(ws) -> None:
         async for message in ws:
             if isinstance(message, bytes):
                 if recording:
-                    pcm.extend(message)
+                    append_pcm(pcm, message, rate)
                 continue
-            msg = json.loads(message)
+            msg = parse_message(message)
+            if msg is None:
+                continue
             kind = msg.get("type")
             try:
                 if kind == "ask" and str(msg.get("text", "")).strip():
-                    await run_turn(msg["text"].strip(), source="typed", speak=bool(msg.get("speak")))
+                    await run_turn(str(msg["text"]).strip(), source="typed", speak=bool(msg.get("speak")))
                 elif kind == "start":
                     pcm.clear()
-                    rate = int(msg.get("rate", config.CHARM_RATE))
+                    rate = clean_rate(msg.get("rate", config.CHARM_RATE))
                     recording = True
                     await status("Listening...")
                 elif kind == "end" and recording:
                     recording = False
-                    await voice_turn(bytes(pcm), rate, source="mic", speak=bool(msg.get("speak")))
+                    try:
+                        await voice_turn(bytes(pcm), rate, source="mic", speak=bool(msg.get("speak")))
+                    finally:
+                        pcm.clear()
             except Exception as exc:
                 log.exception("turn failed")
                 await fail(str(exc))

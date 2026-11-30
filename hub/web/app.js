@@ -1,266 +1,215 @@
-// Charm Hub dashboard: live view of the hub over ws://<host>/ui.
+// Alfred dashboard uses the hub's existing /ui event stream.
 const $ = (id) => document.getElementById(id);
-const feed = $("feed");
-let ws;
-let busy = false;
-
-function connect() {
-  const proto = location.protocol === "https:" ? "wss" : "ws";
-  ws = new WebSocket(`${proto}://${location.host}/ui`);
-  ws.onopen = () => setPill("hub-pill", true, "Hub online", "Hub offline");
-  ws.onclose = () => {
-    setPill("hub-pill", false, "Hub online", "Hub offline");
-    setPill("charm-pill", false, "Charm connected", "Charm not connected");
-    setTimeout(connect, 2000);
-  };
-  ws.onmessage = (e) => handle(JSON.parse(e.data));
+let ws, busy = false, recording = false, mic = null, current = null;
+let turns = [], filter = 'all';
+const player = new Audio();
+const IDLE_HINT = 'Ask Alfred about your notes, email, or Notion pages.';
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text != null) n.textContent = text;
+  return n;
 }
-
-function setPill(id, on, onText, offText) {
-  const el = $(id);
-  el.classList.toggle("on", on);
-  el.classList.toggle("off", !on);
-  el.textContent = on ? onText : offText;
+function applyTheme(theme) {
+  if (theme) document.documentElement.dataset.theme = theme;
+  const dark = theme ? theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  for (const t of ['light', 'dark']) $(`theme-${t}`).setAttribute('aria-pressed', String((t === 'dark') === dark));
 }
-
-function handle(msg) {
-  switch (msg.type) {
-    case "snapshot":
-      applyState(msg.state);
-      msg.history.forEach(addToFeed);
-      break;
-    case "charm":
-      setPill("charm-pill", msg.connected, "Charm connected", "Charm not connected");
-      break;
-    case "status":
-      $("state").textContent = msg.text;
-      setBusy(msg.text !== "Idle");
-      break;
-    case "lcd":
-      setLcd(msg.lines);
-      break;
-    case "audio":
-      if ($("speak").checked) playClip(msg.id);
-      break;
-    case "tool":
-      addToFeed(msg);
-      if (msg.name === "save_note") loadNotes();
-      break;
-    case "heard":
-    case "reply":
-    case "error":
-      addToFeed(msg);
-      if (msg.type === "error") setBusy(false);
-      break;
-  }
+try { applyTheme(localStorage.getItem('muse-theme')); } catch { applyTheme(null); }
+for (const t of ['light', 'dark']) $(`theme-${t}`).addEventListener('click', () => {
+  applyTheme(t);
+  try { localStorage.setItem('muse-theme', t); } catch {}
+});
+function setPill(id, on, yes, no) {
+  const n = $(id);
+  n.textContent = on ? yes : no;
+  n.hidden = false;
+  n.classList.toggle('on', on);
+  n.classList.toggle('off', !on);
 }
-
-function applyState(state) {
-  setPill("charm-pill", state.charm_connected, "Charm connected", "Charm not connected");
-  $("state").textContent = state.status;
-  setLcd(state.lcd);
-}
-
-function setLcd(lines) {
-  $("lcd-1").textContent = (lines[0] || "").slice(0, 16);
-  $("lcd-2").textContent = (lines[1] || "").slice(0, 16);
-}
-
 function setBusy(value) {
   busy = value;
-  $("ask-btn").disabled = value;
-  $("talk").disabled = value && !recording;
-  document.querySelectorAll(".quick button").forEach((b) => (b.disabled = value));
+  const offline = !ws || ws.readyState !== WebSocket.OPEN;
+  $('ask-btn').disabled = value || offline;
+  $('talk').disabled = (!recording && value) || offline || !window.isSecureContext || !navigator.mediaDevices;
+  document.querySelectorAll('[data-say]').forEach(b => { b.disabled = value || offline; });
 }
-
-function time(ts) {
-  return new Date(ts * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+function setStatus(text = 'Idle') {
+  const mode = /listen/i.test(text) ? 'listening' : /hearing|thinking|transcrib/i.test(text) ? 'thinking' : /speak/i.test(text) ? 'speaking' : 'idle';
+  $('orb').dataset.mode = mode;
+  $('state').textContent = text === 'Idle' ? 'Ready' : text;
+  $('hint').textContent = mode === 'idle' ? IDLE_HINT : text;
 }
-
-function addToFeed(msg) {
-  feed.querySelector(".empty")?.remove();
-  const li = document.createElement("li");
-  const meta = document.createElement("span");
-  meta.className = "meta";
-
-  if (msg.type === "heard") {
-    li.className = "you";
-    const how = { charm: "Spoken on Charm", mic: "Spoken", typed: "Typed" }[msg.source] || "Typed";
-    meta.textContent = `${how} · ${time(msg.ts)}`;
-    li.append(meta, msg.text);
-  } else if (msg.type === "reply") {
-    li.className = "charm";
-    meta.textContent = `Charm · ${time(msg.ts)}`;
-    const head = document.createElement("span");
-    head.className = "headline";
-    head.textContent = msg.headline;
-    li.append(meta, head, msg.speech);
-  } else if (msg.type === "tool") {
-    li.className = "tool";
-    const args = Object.entries(msg.args || {}).map(([k, v]) => `${k}=${JSON.stringify(v)}`).join(", ");
-    li.textContent = `⚙ ${msg.name}(${args})`;
-  } else if (msg.type === "error") {
-    li.className = "error";
-    meta.textContent = `Error · ${time(msg.ts)}`;
-    li.append(meta, msg.text);
-  } else {
-    return;
+function setLcd(lines = []) {
+  $('lcd-1').textContent = (lines[0] || '').slice(0, 16);
+  $('lcd-2').textContent = (lines[1] || '').slice(0, 16);
+}
+function connect() {
+  ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ui`);
+  ws.onopen = () => { setPill('hub-pill', true, 'Hub online', 'Hub offline'); setBusy(busy); };
+  ws.onclose = () => {
+    recording = false;
+    if (mic) { mic.sending = false; mic.stream.getTracks().forEach(t => { t.enabled = false; }); }
+    $('talk').textContent = 'Hold to talk';
+    $('talk').classList.remove('live');
+    player.pause();
+    setPill('hub-pill', false, 'Hub online', 'Hub offline');
+    setPill('charm-pill', false, 'Alfred connected', 'Alfred disconnected');
+    setStatus('Disconnected');
+    setBusy(false);
+    setTimeout(connect, 2000);
+  };
+  ws.onmessage = e => {
+    try { handle(JSON.parse(e.data)); } catch (err) { console.warn('Invalid hub event', err); }
+  };
+  setBusy(busy);
+}
+function handle(msg) {
+  switch (msg.type) {
+    case 'snapshot':
+      turns = []; current = null; $('requests').replaceChildren();
+      setPill('charm-pill', msg.state.charm_connected, 'Alfred connected', 'Alfred disconnected');
+      setStatus(msg.state.status); setLcd(msg.state.lcd);
+      (msg.history || []).forEach(onEvent);
+      setBusy(msg.state.status !== 'Idle'); refreshSummary(); break;
+    case 'charm': setPill('charm-pill', msg.connected, 'Alfred connected', 'Alfred disconnected'); break;
+    case 'status': setStatus(msg.text); setBusy(msg.text !== 'Idle'); break;
+    case 'lcd': setLcd(msg.lines); break;
+    case 'audio':
+      if ($('speak').checked) { player.src = `/api/audio/${encodeURIComponent(msg.id)}.wav`; player.play().catch(() => {}); }
+      break;
+    case 'tool': onEvent(msg); if (msg.name === 'save_note') loadNotes(); break;
+    case 'heard': case 'reply': case 'error':
+      onEvent(msg); if (msg.type === 'error') setBusy(false); break;
   }
-  feed.append(li);
-  feed.scrollTop = feed.scrollHeight;
 }
-
+const TOOL_LABELS = {
+  save_note: 'Saved a note', search_notes: 'Searched notes', daily_brief: 'Read the daily brief',
+  list_email: 'Listed email', read_email: 'Read email', draft_email: 'Prepared an email draft',
+  send_email: 'Email send tool (confirmation required)', search_notion: 'Searched Notion',
+  read_notion_page: 'Read a Notion page', save_notion_note: 'Saved a Notion note'
+};
+function onEvent(msg) {
+  if (msg.type === 'heard' || (!current && ['reply', 'error', 'tool'].includes(msg.type))) {
+    current = { source: msg.source === 'charm' ? 'charm' : 'dashboard', text: msg.type === 'heard' ? msg.text : '', ts: msg.ts, tools: [], node: el('li', 'turn') };
+    turns.push(current); $('requests').prepend(current.node);
+  }
+  if (!current) return;
+  if (msg.type === 'tool') current.tools.push(msg);
+  if (msg.type === 'reply') current.reply = msg;
+  if (msg.type === 'error') current.error = msg;
+  render(current); refreshSummary();
+}
+function render(t) {
+  const n = t.node;
+  n.dataset.source = t.source;
+  n.dataset.state = t.error ? 'error' : t.reply ? 'done' : 'pending';
+  const meta = el('div', 'turn-meta');
+  meta.append(el('span', 'source', t.source === 'charm' ? 'Spoken to Alfred' : 'From dashboard'), el('time', null, new Date((t.ts || Date.now()/1000)*1000).toLocaleTimeString()));
+  const tools = el('div', 'tools');
+  for (const tool of t.tools) {
+    const chip = el('span', 'tool', TOOL_LABELS[tool.name] || tool.name);
+    chip.title = JSON.stringify(tool.args || {}); tools.append(chip);
+  }
+  const answer = el('div', t.reply || t.error ? 'answer' : 'pending');
+  if (t.reply) answer.append(el('span', 'label', 'Alfred said'), el('p', 'headline', t.reply.headline), el('p', 'speech', t.reply.speech));
+  else answer.append(el('p', 'speech', t.error ? t.error.text : 'Working on it…'));
+  n.replaceChildren(meta, el('p', 'said', t.text), tools, answer);
+}
+function refreshSummary() {
+  const voice = turns.filter(t => t.source === 'charm').length;
+  $('n-all').textContent = turns.length; $('n-charm').textContent = voice; $('n-dashboard').textContent = turns.length - voice;
+  $('empty').hidden = turns.some(t => filter === 'all' || t.source === filter);
+}
+for (const b of document.querySelectorAll('.filters button')) b.addEventListener('click', () => {
+  filter = b.dataset.filter; $('requests').dataset.filter = filter;
+  document.querySelectorAll('.filters button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+  refreshSummary();
+});
 function ask(text) {
-  if (!text || busy || !ws || ws.readyState !== WebSocket.OPEN) return;
-  setBusy(true);
-  ws.send(JSON.stringify({ type: "ask", text, speak: $("speak").checked }));
+  if (!text || busy || !ws || ws.readyState !== WebSocket.OPEN) return false;
+  ws.send(JSON.stringify({ type: 'ask', text, speak: $('speak').checked }));
+  setBusy(true); return true;
 }
-
+$('ask-form').addEventListener('submit', e => {
+  e.preventDefault(); if (ask($('ask-input').value.trim())) $('ask-input').value = '';
+});
+for (const b of document.querySelectorAll('[data-say]')) b.addEventListener('click', () => ask(b.dataset.say));
 async function loadNotes() {
-  const list = $("notes");
+  const box = $('notes-list');
   try {
-    const notes = await (await fetch("/api/notes")).json();
-    list.replaceChildren();
-    if (!notes.length) {
-      list.innerHTML = '<li class="empty">No notes yet.</li>';
-      return;
-    }
-    for (const n of notes) {
-      const li = document.createElement("li");
-      const t = document.createElement("time");
-      t.textContent = n.saved.replace("T", " ");
-      li.append(n.text, t);
-      list.append(li);
-    }
-  } catch {
-    list.innerHTML = '<li class="empty">Could not load notes.</li>';
-  }
+    const response = await fetch('/api/notes');
+    if (!response.ok) throw new Error('Notes unavailable');
+    const notes = await response.json();
+    $('notes-count').textContent = notes.length;
+    box.replaceChildren(...notes.map(n => {
+      const li = el('li', null, n.text); li.append(el('time', null, n.saved.replace('T', ' '))); return li;
+    }));
+    if (!notes.length) box.append(el('li', 'empty-line', 'No notes yet. Ask Alfred to save a note.'));
+  } catch { box.replaceChildren(el('li', 'empty-line', 'Could not load notes.')); }
 }
-
-// ---------- Computer mic: hold to talk ----------
-// Captures 16 kHz mono 16-bit PCM (the same format as the Charm) and streams it
-// over the /ui socket. Browsers allow the mic only on localhost or HTTPS.
-
-let recording = false;
-let mic = null;
-const player = new Audio();
-
+$('notes-refresh').addEventListener('click', loadNotes);
 const WORKLET = `
 class PcmCapture extends AudioWorkletProcessor {
-  constructor() { super(); this.buf = new Int16Array(1024); this.n = 0; }
+  constructor() { super(); this.active = false; this.port.onmessage = e => { this.active = e.data; }; }
   process(inputs) {
     const ch = inputs[0][0];
-    if (ch) for (let i = 0; i < ch.length; i++) {
-      const s = Math.max(-1, Math.min(1, ch[i]));
-      this.buf[this.n++] = s < 0 ? s * 0x8000 : s * 0x7fff;
-      if (this.n === this.buf.length) { this.port.postMessage(this.buf.slice().buffer); this.n = 0; }
+    if (this.active && ch) {
+      const pcm = new Int16Array(ch.length);
+      for (let i=0;i<ch.length;i++) { const s=Math.max(-1,Math.min(1,ch[i])); pcm[i]=s<0?s*32768:s*32767; }
+      this.port.postMessage(pcm.buffer, [pcm.buffer]);
     }
     return true;
   }
 }
-registerProcessor("pcm-capture", PcmCapture);`;
-
+registerProcessor('pcm-capture', PcmCapture);`;
 async function openMic() {
-  const stream = await navigator.mediaDevices.getUserMedia({
-    audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-  });
-  const url = URL.createObjectURL(new Blob([WORKLET], { type: "application/javascript" }));
-  const build = async (opts) => {
-    const ctx = new AudioContext(opts);
-    await ctx.audioWorklet.addModule(url);
-    const src = ctx.createMediaStreamSource(stream); // throws in Firefox if rates differ
-    const node = new AudioWorkletNode(ctx, "pcm-capture");
-    const mute = ctx.createGain();
-    mute.gain.value = 0;
-    src.connect(node).connect(mute).connect(ctx.destination); // keeps the worklet running, silently
-    return { ctx, node };
-  };
-  let m;
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true } });
+  let ctx;
+  const url = URL.createObjectURL(new Blob([WORKLET], { type: 'application/javascript' }));
   try {
-    m = await build({ sampleRate: 16000 });
-  } catch {
-    m = await build({}); // fall back to the device rate; the hub handles any rate
-  }
-  m.sending = false;
-  m.node.port.onmessage = (e) => {
-    if (m.sending && ws.readyState === WebSocket.OPEN) ws.send(e.data);
-  };
-  return m;
+    ctx = new AudioContext({ sampleRate: 16000 });
+    if (ctx.sampleRate !== 16000) throw new Error('16 kHz audio capture is not supported by this browser');
+    await ctx.audioWorklet.addModule(url);
+    const node = new AudioWorkletNode(ctx, 'pcm-capture');
+    const mute = ctx.createGain(); mute.gain.value = 0;
+    ctx.createMediaStreamSource(stream).connect(node).connect(mute).connect(ctx.destination);
+    const m = { ctx, stream, node, sending: false };
+    node.port.onmessage = e => { if (m.sending && ws.readyState === WebSocket.OPEN) ws.send(e.data); };
+    stream.getTracks().forEach(t => { t.enabled = false; });
+    return m;
+  } catch (err) { stream.getTracks().forEach(t => t.stop()); if (ctx) await ctx.close(); throw err; }
+  finally { URL.revokeObjectURL(url); }
 }
-
 async function startTalk() {
   if (recording || busy || !ws || ws.readyState !== WebSocket.OPEN) return;
-  recording = true; // set first so a quick release during mic setup is handled
-  const talk = $("talk");
+  recording = true;
   try {
     if (!mic) mic = await openMic();
     await mic.ctx.resume();
-  } catch (err) {
-    recording = false;
-    addToFeed({ type: "error", ts: Date.now() / 1000, text: `Microphone unavailable: ${err.message}` });
-    return;
-  }
-  if (!recording) return; // released before the mic was ready
-  player.pause();
-  ws.send(JSON.stringify({ type: "start", rate: mic.ctx.sampleRate }));
-  mic.sending = true;
-  talk.classList.add("live");
-  talk.textContent = "Listening… release to send";
+    if (!recording || ws.readyState !== WebSocket.OPEN) return;
+    player.pause();
+    ws.send(JSON.stringify({ type: 'start', rate: 16000 }));
+    mic.sending = true; mic.stream.getTracks().forEach(t => { t.enabled = true; }); mic.node.port.postMessage(true);
+    $('talk').classList.add('live'); $('talk').textContent = 'Listening… release to send';
+  } catch (err) { recording = false; onEvent({type:'error', text:`Microphone unavailable: ${err.message}`}); }
 }
-
 function stopTalk() {
   if (!recording) return;
-  recording = false;
-  const talk = $("talk");
-  talk.classList.remove("live");
-  talk.textContent = "Hold to talk";
+  recording = false; $('talk').classList.remove('live'); $('talk').textContent = 'Hold to talk';
   if (!mic || !mic.sending) return;
-  mic.sending = false;
-  ws.send(JSON.stringify({ type: "end", speak: $("speak").checked }));
-  setBusy(true);
+  mic.sending = false; mic.node.port.postMessage(false); mic.stream.getTracks().forEach(t => { t.enabled = false; });
+  if (ws.readyState === WebSocket.OPEN) { ws.send(JSON.stringify({ type:'end', speak:$('speak').checked })); setBusy(true); }
 }
-
-function playClip(id) {
-  player.src = `/api/audio/${id}.wav`;
-  player.play().catch(() => {}); // autoplay can be blocked until the page is clicked once
+const talk = $('talk');
+if (!window.isSecureContext || !navigator.mediaDevices) $('talk-hint').textContent = 'Microphone needs localhost or HTTPS. Typing still works.';
+else {
+  talk.addEventListener('pointerdown', e => { talk.setPointerCapture(e.pointerId); startTalk(); });
+  for (const event of ['pointerup','pointercancel','lostpointercapture']) talk.addEventListener(event, stopTalk);
+  talk.addEventListener('keydown', e => { if (['Enter',' '].includes(e.key)) { e.preventDefault(); if (!e.repeat) startTalk(); } });
+  talk.addEventListener('keyup', e => { if (['Enter',' '].includes(e.key)) { e.preventDefault(); stopTalk(); } });
+  window.addEventListener('blur', stopTalk);
 }
-
-const talkBtn = $("talk");
-if (!window.isSecureContext || !navigator.mediaDevices) {
-  talkBtn.disabled = true;
-  $("talk-hint").textContent = "Mic needs http://localhost or HTTPS. Typing still works.";
-} else {
-  talkBtn.addEventListener("pointerdown", (e) => {
-    talkBtn.setPointerCapture(e.pointerId);
-    startTalk();
-  });
-  talkBtn.addEventListener("pointerup", stopTalk);
-  talkBtn.addEventListener("pointercancel", stopTalk);
-  talkBtn.addEventListener("keydown", (e) => {
-    if ((e.key === "Enter" || e.key === " ") && !e.repeat) { e.preventDefault(); startTalk(); }
-  });
-  talkBtn.addEventListener("keyup", (e) => {
-    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); stopTalk(); }
-  });
-  const typing = (el) => el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "BUTTON");
-  document.addEventListener("keydown", (e) => {
-    if (e.code === "Space" && !e.repeat && !typing(document.activeElement)) { e.preventDefault(); startTalk(); }
-  });
-  document.addEventListener("keyup", (e) => {
-    if (e.code === "Space" && !typing(document.activeElement)) { e.preventDefault(); stopTalk(); }
-  });
-}
-
-// ---------- Typed prompts ----------
-
-$("ask-form").addEventListener("submit", (e) => {
-  e.preventDefault();
-  const input = $("ask-input");
-  ask(input.value.trim());
-  input.value = "";
-});
-document.querySelectorAll(".quick button").forEach((b) => b.addEventListener("click", () => ask(b.dataset.say)));
-$("notes-refresh").addEventListener("click", loadNotes);
-
-connect();
-loadNotes();
+const h = new Date().getHours();
+$('greeting').textContent = h < 12 ? 'Good morning!' : h < 18 ? 'Good afternoon!' : 'Good evening!';
+refreshSummary(); connect(); loadNotes();

@@ -25,3 +25,17 @@
 
 // Mic gain: right-shift applied to the 32-bit mic sample. Lower = louder.
 #define MIC_SHIFT 14
+
+// Audio capture mode on ws://HUB_HOST:HUB_PORT/charm:
+//   0 = legacy push-to-talk only (default; safe when no INMP441 mic is wired)
+//   1 = continuous 16 kHz mono PCM streaming for hub "Hey Mel" wake word
+//       (button push-to-talk still works and playback mutes mic transmission)
+#ifndef CONTINUOUS_MIC
+#define CONTINUOUS_MIC 0
+#endif
+
+// Speaker gain attenuation (right-shift on 16-bit reply samples; 0 = full scale).
+#ifndef SPEAKER_ATTEN_SHIFT
+#define SPEAKER_ATTEN_SHIFT 0
+#endif
+
